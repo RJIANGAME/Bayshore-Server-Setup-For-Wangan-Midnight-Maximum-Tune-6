@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Stop-Bayshore-And-Terminal.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Invoke-ServerControl.ps1" -Action Stop
 if errorlevel 1 (
   echo.
   echo PostgreSQL, Bayshore, or the WMMT6 terminal failed to stop. Review the error above.

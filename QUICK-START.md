@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.7
+# Bayshore WMMT6 LAN setup | 1.8.8
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -9,6 +9,8 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
 **Server PC** — extract the Server Setup ZIP to a permanent writable folder and double-click `START-SERVER.bat`. Approve Windows elevation if requested. Setup detects the LAN IP, installs missing components and starts services. Use the same file every day. The server needs internet during installation. Check `server-start.log` for the server IP or a startup error.
+
+**Server controls** — options **2**, **3** and **5** request administrator access when needed. Approve Windows elevation so the menu can verify the running processes. On older versions, right-click `SERVER-MENU.bat` and choose **Run as administrator** before stopping the stack. If a PID still cannot be verified, leave it running until you identify its owner.
 
 **E0525 with all four local checks green** — install the server update first. Close the games, stop the old stack with `SERVER-MENU.bat` → **3**, and back up the server folder. Extract the complete Server Setup ZIP over the same folder. Run `START-SERVER.bat` once and approve Windows elevation. This applies the missing TCP 50765 rule even on an existing setup. Keep your database, `.env`, runtime and player settings. The server update works with existing clients.
 

@@ -39,7 +39,7 @@ echo Stop services first. After changes, use option 2.
 call server-terminal-setup\Configure-Server-Terminal.bat
 goto menu
 :status
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "server-terminal-setup\scripts\Relay-Status.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "server-terminal-setup\scripts\Invoke-ServerControl.ps1" -Action Status
 pause
 goto menu
 :backup

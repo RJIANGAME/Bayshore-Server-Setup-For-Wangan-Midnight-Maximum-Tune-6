@@ -15,7 +15,7 @@ if (Test-Path -LiteralPath $pidFile) {
             $server.Kill()
             if (!$server.WaitForExit(10000)) { throw 'Timed out stopping this Bayshore instance.' }
         } elseif (Get-Process -Id $serverPid -ErrorAction SilentlyContinue) {
-            throw "PID $serverPid does not identify this folder's Bayshore process. Left it running. Restart Windows once to clear older launchers."
+            throw "PID $serverPid does not identify this folder's Bayshore process. Left it running. Run SERVER-MENU.bat as administrator. If the PID still cannot be verified, check for an older launcher."
         }
     }
     Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
