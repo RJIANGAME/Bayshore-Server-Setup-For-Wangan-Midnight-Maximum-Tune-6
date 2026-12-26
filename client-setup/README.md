@@ -1,12 +1,26 @@
 # Universal WMMT6 Client Configurator
 
-Open **START-PLAYER.bat** one folder up. Use 1 for setup, 2 to play, 3 for relay reception and 4 to test multiplayer together before launching. See QUICK-START.md for upgrades.
+Open **START-PLAYER.bat** one folder up. Use 1 for setup, 2 to play, 3 for relay reception and 4 to test multiplayer together before launching. Choose **6** for English game settings. See QUICK-START.md for upgrades.
 
 This folder configures a legally obtained Japanese WMMT6 1.03.04 client to use a separate Project Asakura Bayshore server. The client computer does not need Node.js, PostgreSQL, or a full Bayshore server checkout.
 
-Use the **v1.8.0 client setup ZIP** from the repository's `releases` folder. Extract it separately on each PC, close the game, and run `Configure-Client.bat` as administrator. Choose different cabinet numbers (1, 2, 3, or 4), then launch with `WMMT6-Launch.bat` beside TeknoParrot. Upgrading users must rerun setup on each PC to install the fixes.
+Use the **v1.8.1 client setup ZIP** from the repository's `releases` folder. Extract it separately on each PC, close the game, and run `Configure-Client.bat` as administrator. Choose different cabinet numbers (1, 2, 3, or 4), then launch with `WMMT6-Launch.bat` beside TeknoParrot. Users upgrading from 1.7 or earlier must rerun setup on each PC.
 
 v1.7.0 fixes the cabinet selector: selection 1 writes game `mPcbId=0`, selection 2 writes `mPcbId=1`, and so on. Previous packages only changed AMAuth `netID`, leaving every game at cabinet 2. Setup now changes both and preserves existing calibration, credits, audio, and other Service settings. Esc closes the game normally without the CMD launch-failed message; native crashes remain failures with diagnostics.
+
+## English game settings
+
+Close the game and TeknoParrot and select player option 6. The editor reads
+`TP\setting.lua.gz` beside the configured game, or prompts for `wmn6r.exe`.
+Choose **Save settings** to apply changes next launch. The previous file is saved
+as `TP\setting.lua.gz.bayshore.bak`. Restore backup loads the previous editable
+values into the window. Save to apply or cancel to discard.
+
+The editor offers audio levels 0–6 and credit costs 1–9. These are conservative
+editor limits. Missing, duplicate and out-of-range settings stay untouched.
+The force feedback toggle changes the game flag only. Wheel software and hardware
+must also support it. Keep server pricing consistent. Use option 1 to change
+cabinet number and the Japanese Service menu for hardware calibration if needed.
 
 ## What setup asks for
 
@@ -61,7 +75,7 @@ Setup backs up and removes the obsolete independent `WMMT6-Borderless.*` helper 
 
 Existing files are backed up under `client-setup\backups` before replacement. Do not copy `generated-client-identity.json` or `card.ini` between active cabinets.
 
-For simultaneous play, every computer must use a different cabinet number: cabinet 1 uses `netID=1` and `mPcbId=0`, cabinet 2 uses `netID=2` and `mPcbId=1`, and so on. Check the game Service menu shows the number selected in setup. A different card ID or drive serial does not replace this requirement. If two clients were configured with an older package, update the package and rerun `Configure-Client.bat` on each computer, selecting a different cabinet number. Only one MaxiTerminal instance should run for the venue.
+For simultaneous play, every computer must use a different cabinet number: cabinet 1 uses `netID=1` and `mPcbId=0`, cabinet 2 uses `netID=2` and `mPcbId=1`, and so on. Use player option 6 to check the cabinet number and AMAuth match. A different card ID or drive serial does not replace this requirement. If two clients were configured with an older package, update the package and rerun `Configure-Client.bat` on each computer, selecting a different cabinet number. Only one MaxiTerminal instance should run for the venue.
 
 If versus starts but returns to Story Mode selection, check duplicate cabinet numbers and the connection between the player PCs. Use the same LAN and Ethernet for the most reliable test. Wi-Fi multicast loss, latency spikes, guest networks, and client isolation can interrupt versus even while Bayshore and MaxiTerminal remain healthy. The server terminal relay carries terminal heartbeats only; it cannot repair a dropped race connection. Use player option 5 on each PC against the other PC to inspect packet loss and latency. ICMP replies alone do not prove game UDP traffic works.
 

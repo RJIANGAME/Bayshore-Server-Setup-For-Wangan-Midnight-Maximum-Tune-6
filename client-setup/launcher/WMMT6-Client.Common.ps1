@@ -4,7 +4,7 @@ function Read-WmmtSettings([byte[]]$Bytes) {
     $outputStream = [IO.MemoryStream]::new()
     try {
         $gzip.CopyTo($outputStream)
-        return [Text.Encoding]::UTF8.GetString($outputStream.ToArray())
+        return [Text.UTF8Encoding]::new($false, $true).GetString($outputStream.ToArray())
     } finally {
         $gzip.Dispose()
         $inputStream.Dispose()
@@ -21,6 +21,10 @@ function Set-WmmtCabinetSettings([byte[]]$Bytes, [ValidateRange(1, 4)][int]$Cabi
     # The game's Service menu displays 1-4; the saved PCB ID is zero-based (0-3).
     $pcbId = $CabinetId - 1
     $text = [regex]::Replace($text, $pattern, { param($match) $match.Groups[1].Value + $pcbId + $match.Groups[2].Value })
+    return ,(Compress-WmmtSettings $text)
+}
+
+function Compress-WmmtSettings([string]$Text) {
     $outputStream = [IO.MemoryStream]::new()
     $gzip = [IO.Compression.GZipStream]::new($outputStream, [IO.Compression.CompressionMode]::Compress, $true)
     try {

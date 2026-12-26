@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.0
+# Bayshore WMMT6 LAN setup | 1.8.1
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -8,11 +8,20 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 | Server | START-SERVER.bat | 1 installs Bayshore and MaxiTerminal | 2 starts or restarts, 3 stops |
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
+## Upgrading from 1.8.0
+
+The server runtime can stay in place. For the new garage, close the editor and copy
+START-SERVER.bat, Bayshore-Database-Editor.bat and database-editor into the existing package root. Close the game and TeknoParrot.
+Replace START-PLAYER.bat and merge the new client-setup folder into the existing one.
+Keep your player-local.json, generated-client-identity.json and custom client-config.json.
+Choose 6 to edit settings. The existing 1.8.0 server works with this player package.
+
 ## Upgrading from 1.7
 
 Close all games. Back up the server with Backup-Player-Data.bat, then stop the old stack.
 Copy START-SERVER.bat and merge the new server-terminal-setup folder into the existing
 installation. Keep server-terminal.json, server, .env, .runtime, .data and backups.
+Also copy database-editor and Bayshore-Database-Editor.bat for the garage preview.
 Run server option 4, then 2. Do not run first installation over existing saves.
 
 On each player PC keep its own client-setup\generated-client-identity.json.
@@ -36,8 +45,16 @@ Run player option 1 again. Never share identities across cabinets.
    choose a unique cabinet number from 1 to 4, and select wmn6r.exe and TeknoParrotUi.exe.
    Confirm the player IP printed after setup matches the server list.
 6. Before launching, run the checks below. Choose player option 2 to play.
-   Confirm the game Service menu shows each selected cabinet number. Close games
+   Use player option 6 before launch to verify the cabinet and AMAuth match. Close games
    before stopping or restarting the server. Closing the menu leaves services running.
+
+## Game settings in English
+
+With the game and TeknoParrot closed, choose player 6. If prompted, select wmn6r.exe.
+Edit free play, steering force feedback, game or demo volume and credit costs.
+Save settings to apply at next launch. The last backup is TP\setting.lua.gz.bayshore.bak.
+Restore backup loads only the supported fields. Choose Save settings to commit or Cancel to discard.
+Use player 1 to change cabinet number. Keep credit costs consistent with MaxiTerminal.
 
 ## Diagnose the right connection
 
@@ -67,4 +84,5 @@ beside TeknoParrot to compare without those requests.
 ## Maintenance
 
 Server 6 backs up player data. For restore and merge see server-tools/README.md.
-The optional database editor needs Python 3.10+ with Tkinter. Keep database files private.
+Server 7 opens the player database and live garage with Python 3.10+ and Tkinter.
+Select a player and car. Click the preview to expand it or attach your own PNG. Keep database files private.

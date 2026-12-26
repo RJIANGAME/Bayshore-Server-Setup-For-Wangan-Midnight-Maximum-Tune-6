@@ -14,13 +14,14 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from tkinter import BooleanVar, END, StringVar, Text, Tk, Toplevel, filedialog, messagebox
+from tkinter import Canvas, PhotoImage, TclError, BooleanVar, END, StringVar, Text, Tk, Toplevel, filedialog, messagebox
 from tkinter import ttk
 from urllib.parse import unquote, urlparse
 
 
 NULL_MARKER = "__BAYSHORE_DATABASE_EDITOR_NULL_7D3A9C__"
-EDITOR_VERSION = "1.7.0"
+EDITOR_VERSION = "1.8.1"
+PLAYER_PAGE = 100
 CAR_FIELDS = (
     ("name", "Car name"), ("title", "Title"),
     ("tunePower", "Power tune"), ("tuneHandling", "Handling tune"),
@@ -269,7 +270,9 @@ ORDER BY a.attnum;
         self.column_cache[table] = result
         return result
 
-    def search_players(self, search: str = "") -> tuple[list[str], list[list[str | None]]]:
+    def search_players(self, search: str = "", offset: int = 0) -> tuple[list[str], list[list[str | None]]]:
+        if type(offset) is not int or offset < 0:
+            raise ValueError("Invalid player page.")
         where = ""
         if search.strip():
             needle = search.strip()
@@ -279,7 +282,7 @@ ORDER BY a.attnum;
         return self.query(f'''
 SELECT u.id AS "Player ID", u."accessCode" AS "Access code", u."chipId" AS "Card ID",
        u."userBanned" AS "Banned", (SELECT COUNT(*) FROM "Car" c WHERE c."userId"=u.id) AS "Cars"
-FROM "User" u {where} ORDER BY u.id DESC LIMIT 200;
+FROM "User" u {where} ORDER BY u.id DESC LIMIT {PLAYER_PAGE + 1} OFFSET {offset};
 ''')
 
     def player_details(self, user_id: str):
@@ -374,6 +377,119 @@ class ScrollableForm(ttk.Frame):
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.window, width=e.width))
 
 
+class GaragePreview(Canvas):
+    """Render form values locally. Artwork is never written into the database."""
+    def __init__(self, parent, server_root, large=False):
+        super().__init__(parent, width=460, height=180, background="#081326",
+                         highlightthickness=0, cursor="arrow" if large else "hand2")
+        self.large = large
+        self.folder = server_root / "garage-images"
+        self.original = {}
+        self.changes = {}
+        self.picture = self.scaled = self.source = self.factor = None
+        self.pending = None
+        self.bind("<Configure>", self.schedule)
+
+    def update_car(self, original, changes):
+        self.original, self.changes = original, changes
+        self.schedule()
+
+    def schedule(self, *_):
+        if self.pending is None:
+            self.pending = self.after_idle(self.render)
+
+    def artwork(self, width, height):
+        keys = (("car", "carId"), ("model", "model"))
+        paths = [self.folder / f"{prefix}-{self.original[key]}.png" for prefix, key in keys
+                 if re.fullmatch(r"[0-9]+", str(self.original.get(key, "")))]
+        default = Path(__file__).with_name("garage.png")
+        for path in paths + [default]:
+            if not path.is_file():
+                continue
+            if path != self.source:
+                try:
+                    self.picture = PhotoImage(master=self, file=str(path))
+                except TclError:
+                    continue
+                self.source, self.factor = path, None
+            if path == default:
+                width = int(width * 1.08)  # The illustration includes a narrow safe margin.
+            factor = max(1, (self.picture.width()+width-1)//width,
+                         (self.picture.height()+height-1)//height)
+            if self.factor != factor:
+                self.scaled = self.picture.subsample(factor)
+                self.factor = factor
+            return self.scaled, "ILLUSTRATION" if path == default else "LOCAL IMAGE"
+        return None, "NO IMAGE"
+
+    def render(self):
+        self.pending = None
+        self.delete("all")
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 240 or h < 80:
+            return
+        data = {**self.original, **self.changes}
+        accent, gold, muted = "#48e4ff", "#ffcc59", "#aabed9"
+        def label(x, y, value, size, color="#f5faff", anchor="w"):
+            self.create_text(x, y, text=value, anchor=anchor, fill=color,
+                             font=("Segoe UI", -size, "bold"))
+        if not data:
+            label(20, h//2-12, "BAYSHORE   /   GARAGE", 16, accent)
+            label(20, h//2+15, "Select a player and car to preview tuning.", 13, muted)
+            return
+        split = int(w * .51)
+        pad = 20 if self.large else 12
+        x, right = split + pad, w - pad
+        line = max(10, min(17, h//18, w//50))
+        name = str(data.get("name") or "Unnamed car")
+        title = str(data.get("title") or "")
+        def fitted(value, limit):
+            return value if len(value) <= limit else value[:limit-1] + "…"
+        def stat(key):
+            value = str(data.get(key) or "")
+            return f"{int(value):,}" if re.fullmatch("[0-9]{1,12}", value) else "—"
+        picture, kind = self.artwork(split, h)
+        if picture:
+            self.create_image(split//2, h//2, image=picture)
+        self.create_rectangle(0, 0, split, line*2, fill="#071325", outline="")
+        self.create_rectangle(0, h-line*2, split, h, fill="#071325", outline="")
+        label(pad, line, "GARAGE    /    " + str(data.get("carId", "")), line, accent)
+        label(split-pad, line, "UNSAVED" if self.changes else "SAVED", line, gold if self.changes else muted, "e")
+        label(pad, h-line, kind, line-1, muted)
+        label(split-pad, h-line, "MODEL " + str(data.get("model", "—")), line, muted, "e")
+        self.create_line(split, 0, split, h, fill="#264266")
+        if h < 152 or w < 420:
+            label(x, h*.27, fitted(name, 12), 14)
+            label(x, h*.54, "P " + stat("tunePower") + "    H " + stat("tuneHandling"), 12, accent)
+            label(x, h*.78, "Click to expand", 11, muted)
+            return
+        label(x, h*.105, fitted(name, max(7, (right-x)//(line*2))), line*2)
+        label(x, h*.225, fitted(title, max(8,(right-x)//line)), line, muted)
+        for key, caption, y, color in (("tunePower","POWER",.36,accent), ("tuneHandling","HANDLING",.55,"#b59aff")):
+            label(x, h*y, caption, line, color)
+            current = stat(key)
+            previous = str(self.original.get(key, ""))
+            value = f"{previous} → {current}" if key in self.changes else current
+            label(right, h*y, value, line+2, gold if key in self.changes else "#ffffff", "e")
+            # 17 is the full-tune preset in the bundled Bayshore server.
+            level = int(current) if current.isdecimal() else 0
+            dx = (right-x)/17
+            for step in range(17):
+                top = h*(y+.06)
+                self.create_rectangle(x+step*dx, top, x+(step+1)*dx-2, top+h*.045,
+                                      outline="", fill=color if step < level else "#233858")
+        label(x, h*.765, "★  " + stat("vsStarCount") + "  VS", line+2, gold)
+        label(right, h*.765, "DRESS-UP  " + stat("dressupLevel"), line, "#f5faff", "e")
+        if self.large:
+            label(x, h*.865, "ODOMETER   " + stat("odometer"), line, muted)
+            label(right, h*.865, "AURA   " + stat("aura"), line, muted, "e")
+            label(x, h*.945, "TUNE PTS   " + stat("tuningPoints"), line-1, accent)
+            label(right, h*.945, "STYLE PTS   " + stat("dressupPoint"), line-1, muted, "e")
+        else:
+            label(x, h*.915, "Click to expand  ↗", line, muted)
+            label(right, h*.915, "AURA  " + stat("aura"), line, muted, "e")
+
+
 class DatabaseEditor:
     def __init__(self, root: Tk, server_root: Path):
         self.root = root
@@ -398,6 +514,8 @@ class DatabaseEditor:
         self.busy = False
         self.jobs: queue.Queue = queue.Queue()
         self.disabled_widgets = []
+        self.player_offset = 0
+        self.loaded_search = ""
         self.player_search = StringVar()
         self.player_summary = StringVar(value="Select a player to see their cars and account.")
         self.player_results = []
@@ -521,10 +639,18 @@ class DatabaseEditor:
         ttk.Button(searchbar, text="Search", command=self.search_players).pack(side="left", padx=5)
         ttk.Button(searchbar, text="Show all", command=self.clear_player_search).pack(side="left")
         ttk.Button(searchbar, text="Create backup", command=self.create_backup).pack(side="right")
-        ttk.Label(parent, text="Search by car name, player ID, access code, or card ID. Up to 200 players are shown.").pack(anchor="w", padx=10)
+        pager = ttk.Frame(parent)
+        pager.pack(fill="x", padx=10)
+        ttk.Label(pager, text="Find by car name, player ID, access code or card ID.").pack(side="left")
+        self.player_next = ttk.Button(pager, text="Next >", state="disabled", command=lambda: self.search_players(self.player_offset + PLAYER_PAGE))
+        self.player_next.pack(side="right")
+        self.player_range = ttk.Label(pager, text="Players")
+        self.player_range.pack(side="right", padx=10)
+        self.player_prev = ttk.Button(pager, text="< Previous", state="disabled", command=lambda: self.search_players(self.player_offset - PLAYER_PAGE))
+        self.player_prev.pack(side="right")
         player_frame = ttk.Frame(parent)
         player_frame.pack(fill="x", padx=10, pady=8)
-        self.player_grid = ttk.Treeview(player_frame, show="headings", height=6, selectmode="browse")
+        self.player_grid = ttk.Treeview(player_frame, show="headings", height=4, selectmode="browse")
         player_scroll = ttk.Scrollbar(player_frame, orient="vertical", command=self.player_grid.yview)
         player_horizontal = ttk.Scrollbar(player_frame, orient="horizontal", command=self.player_grid.xview)
         self.player_grid.configure(yscrollcommand=player_scroll.set, xscrollcommand=player_horizontal.set)
@@ -545,12 +671,20 @@ class DatabaseEditor:
         editor = ttk.LabelFrame(body, text="Edit selected car", padding=8)
         body.add(car_list, weight=3)
         body.add(editor, weight=2)
-        self.car_grid = ttk.Treeview(car_list, show="headings", selectmode="browse")
-        scrollbar = ttk.Scrollbar(car_list, orient="vertical", command=self.car_grid.yview)
+        listing = ttk.Frame(car_list)
+        listing.pack(fill="x")
+        self.car_grid = ttk.Treeview(listing, height=3, show="headings", selectmode="browse")
+        scrollbar = ttk.Scrollbar(listing, orient="vertical", command=self.car_grid.yview)
         self.car_grid.configure(yscrollcommand=scrollbar.set)
         self.car_grid.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
         self.car_grid.bind("<<TreeviewSelect>>", self.select_car)
+        self.garage = GaragePreview(car_list, self.server_root)
+        self.garage.pack(fill="both", expand=True, pady=(8, 0))
+        self.garage.bind("<Button-1>", self.expand_garage)
+        self.garage_large = None
+        for variable in self.car_values.values():
+            variable.trace_add("write", self.refresh_garage)
         form = ScrollableForm(editor)
         form.pack(fill="both", expand=True)
         for index, (name, label) in enumerate(CAR_FIELDS):
@@ -613,6 +747,63 @@ class DatabaseEditor:
         except Exception as exc:
             self._error("Could not display result", exc)
 
+    def refresh_garage(self, *_):
+        data = dict(zip((column.name for column in self.car_columns), self.car_selected_row or []))
+        for preview in (self.garage, self.garage_large):
+            if preview and preview.winfo_exists():
+                preview.update_car(data, self._car_changes())
+
+    def expand_garage(self, _event=None):
+        if self.garage_large and self.garage_large.winfo_exists():
+            self.garage_large.winfo_toplevel().lift()
+            return
+        window = Toplevel(self.root)
+        window.title("Bayshore Garage  /  Live preview")
+        window.geometry("960x460")
+        window.minsize(660, 330)
+        tools = ttk.Frame(window, padding=6)
+        tools.pack(side="bottom", fill="x")
+        ttk.Label(tools, text="Preview follows the selected car. Images are stored locally.").pack(side="left")
+        ttk.Button(tools, text="Use car image...", command=self.choose_car_image).pack(side="right")
+        self.garage_large = GaragePreview(window, self.server_root, large=True)
+        self.garage_large.pack(fill="both", expand=True)
+        self.refresh_garage()
+
+    def choose_car_image(self):
+        preview = self.garage_large
+        car_id = str(preview.original.get("carId", ""))
+        if self.busy or not car_id.isdecimal():
+            messagebox.showinfo("Garage", "Select a car first.", parent=preview)
+            return
+        source = filedialog.askopenfilename(parent=preview, title=f"PNG for car {car_id}",
+                                            filetypes=[("PNG image", "*.png")])
+        if not source:
+            return
+        try:
+            path = Path(source)
+            if path.stat().st_size > 12 * 1024 * 1024:
+                raise ValueError("Choose a PNG under 12 MB.")
+            with path.open("rb") as image:
+                header = image.read(24)
+            if (not header.startswith(b"\x89PNG\r\n\x1a\n") or len(header) < 24 or
+                    any(int.from_bytes(header[i:i+4], "big") > 4096 for i in (16, 20))):
+                raise ValueError("Choose a PNG no larger than 4096 pixels on each side.")
+            PhotoImage(master=preview, file=source)
+            preview.folder.mkdir(exist_ok=True)
+            target = preview.folder / f"car-{car_id}.png"
+            if target.exists() and not messagebox.askyesno("Replace image", f"Replace the local preview for car {car_id}?", parent=preview):
+                return
+            temporary = target.with_suffix(f".{uuid.uuid4().hex}.tmp")
+            try:
+                temporary.write_bytes(path.read_bytes())
+                temporary.replace(target)
+            finally:
+                temporary.unlink(missing_ok=True)
+            self.garage.source = preview.source = None
+            self.refresh_garage()
+        except (OSError, TclError, ValueError) as exc:
+            messagebox.showerror("Cannot load image", str(exc), parent=preview)
+
     def _car_changes(self):
         if self.car_selected_row is None:
             return {}
@@ -626,12 +817,25 @@ class DatabaseEditor:
             account_changed = self.player_banned.get() != (original.get("userBanned") == "t")
         return not (self._car_changes() or account_changed) or messagebox.askyesno("Unsaved changes", "Discard the unsaved player/car changes?", parent=self.root)
 
-    def search_players(self):
+    def search_players(self, offset=0, *, clear=False):
         if self.busy or not self._confirm_discard():
             return
-        search = self.player_search.get()
+        search = "" if clear else self.player_search.get()
+        if search != self.loaded_search:
+            offset = 0
         def display(result):
             columns, rows = result
+            if not rows and offset:
+                self.player_next.state(["disabled"])
+                self._set_status("No more players. Search again to refresh.")
+                return
+            self.loaded_search = search
+            self.player_search.set(search)
+            self.player_offset = offset
+            self.player_prev.state(["!disabled"] if offset else ["disabled"])
+            self.player_next.state(["!disabled"] if len(rows) > PLAYER_PAGE else ["disabled"])
+            rows = rows[:PLAYER_PAGE]
+            self.player_range.configure(text=f"Players {offset + 1}–{offset + len(rows)}" if rows else "No matches")
             self.player_results = rows
             self.player_original = None
             self.car_selected_row = None
@@ -641,12 +845,11 @@ class DatabaseEditor:
             self.player_summary.set("Select a player to see their cars and account.")
             self._fill_grid(self.player_grid, columns, rows)
             self._fill_grid(self.car_grid, ["Car ID", "Name", "Title", "Power", "Handling"], [])
-            self._set_status(f"{len(rows)} players shown. Search to narrow the list." if len(rows) == 200 else f"Found {len(rows)} player(s).")
-        self._run_task("Finding players...", lambda: self.db.search_players(search), display)
+            self._set_status("Select a player to see the garage." if rows else "No matching players.")
+        self._run_task("Finding players...", lambda: self.db.search_players(search, offset), display)
 
     def clear_player_search(self):
-        self.player_search.set("")
-        self.search_players()
+        self.search_players(clear=True)
 
     def select_player(self, _event=None):
         if self.busy or not self.player_grid.selection():
@@ -706,7 +909,8 @@ class DatabaseEditor:
                 if value is not None and column.pg_type in {"integer", "bigint", "smallint"}:
                     if not re.fullmatch(r"[+-]?\d+", value.strip()):
                         raise ValueError(f"{name} must be a whole number.")
-            preview = "\n".join(f"{name}: {value!r}" for name, value in changes.items())
+            before = dict(zip((col.name for col in columns), original))
+            preview = "\n".join(f"{name}    {before[name]!r}  →  {value!r}" for name, value in changes.items())
             if not messagebox.askyesno("Confirm changes", f"Save these {table} changes?\n\n{preview}", parent=dialog or self.root):
                 return
             backup_enabled = self.write_backup.get()

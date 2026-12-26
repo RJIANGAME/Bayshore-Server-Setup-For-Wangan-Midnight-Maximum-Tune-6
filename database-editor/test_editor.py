@@ -16,6 +16,15 @@ loader.exec_module(editor)
 
 
 class EditorTests(unittest.TestCase):
+    def test_player_search_pages(self):
+        db = object.__new__(editor.BayshoreDatabase)
+        db.query = lambda sql: sql
+        query = db.search_players("Crew", 200)
+        self.assertIn("ORDER BY u.id DESC LIMIT 101 OFFSET 200", query)
+        self.assertIn("Crew", query)
+        with self.assertRaises(ValueError):
+            db.search_players("", -1)
+
     def test_literal_search_does_not_treat_card_symbols_as_wildcards(self):
         expression = editor.search_predicate("name", "50%_O'Brien")
         self.assertIn("50%_O''Brien", expression)

@@ -12,9 +12,11 @@ echo  2  Play WMMT6
 echo  3  Check server relay reception
 echo  4  Test Wi-Fi versus with other players
 echo  5  Check ping to another player
+echo  6  Game settings in English
 echo  Q  Quit
-choice /c 12345Q /n /m "Select: "
-if errorlevel 6 exit /b
+choice /c 123456Q /n /m "Select: "
+if errorlevel 7 exit /b
+if errorlevel 6 goto settings
 if errorlevel 5 goto pingtest
 if errorlevel 4 goto peers
 if errorlevel 3 goto relay
@@ -33,4 +35,7 @@ goto menu
 :pingtest
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\Test-Multiplayer-Network.ps1"
 pause
+goto menu
+:settings
+powershell.exe -Sta -NoProfile -ExecutionPolicy Bypass -File "scripts\GameSettings.ps1"
 goto menu

@@ -12,9 +12,11 @@ echo  3  Stop all services
 echo  4  Configure MaxiTerminal and player IPs
 echo  5  Check relay status
 echo  6  Back up player data
+echo  7  Player database and garage preview
 echo  Q  Quit menu (services keep running)
-choice /c 123456Q /n /m "Select: "
-if errorlevel 7 exit /b
+choice /c 1234567Q /n /m "Select: "
+if errorlevel 8 exit /b
+if errorlevel 7 goto database
 if errorlevel 6 goto backup
 if errorlevel 5 goto status
 if errorlevel 4 goto terminal
@@ -42,4 +44,7 @@ pause
 goto menu
 :backup
 call Backup-Player-Data.bat
+goto menu
+:database
+call Bayshore-Database-Editor.bat
 goto menu

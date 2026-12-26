@@ -1,0 +1,2 @@
+18e160c19aac6013926b19428353e5d9295a14e3dd70cb6eb7040684fdd43e50  Bayshore-WMMT6-Client-Setup-v1.8.1.zip
+84639a991b393222b453cc47c795850d056c808bfcd9caa93b380c9f335f32f1  Bayshore-WMMT6-Server-Setup-v1.8.1.zip

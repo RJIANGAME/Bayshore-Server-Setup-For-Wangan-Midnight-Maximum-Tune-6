@@ -1,10 +1,10 @@
-# Bayshore Database Editor v1.7.0
+# Bayshore Database Editor v1.8.1
 
 A dependency-free Windows UI for browsing and carefully editing the local Bayshore PostgreSQL database.
 
 ## Start
 
-Double-click `Bayshore-Database-Editor.bat` in the Bayshore server folder.
+Select **7** in `START-SERVER.bat` or double-click `Bayshore-Database-Editor.bat` in the Bayshore server folder.
 
 The editor reads `POSTGRES_URL` from the existing `.env` and uses the bundled PostgreSQL tools. Python 3.10 or newer with Tkinter is required; no `pip install` is needed. It detects both an existing Bayshore root and the release package's nested `server` folder. If neither is configured, select your existing server folder when prompted.
 
@@ -17,6 +17,20 @@ The editor reads `POSTGRES_URL` from the existing `.env` and uses the bundled Po
 - Review the changes before saving. **Reset form** restores the loaded values; switching away asks before discarding changes.
 
 Database loading, backups, and writes run in the background with a progress indicator. Saves check whether the edited fields have changed since loading and refuse stale changes so newer cabinet values are not overwritten.
+
+## Live garage preview
+
+Click the preview to expand it. Both views follow the selected car and display unsaved
+edits immediately. The gauges use the server's full-tune preset of 17 as a visual reference.
+The numeric values show the actual entries even above the end of the gauge.
+Previous and Next browse player results in pages of 100.
+
+The built-in artwork is an illustration. To display a particular vehicle, select **Use car image**
+in the expanded view and pick your own PNG up to 4096 pixels per side and 12 MB.
+The editor copies it into `garage-images/car-<carId>.png` in the configured server root.
+A local `garage-images/model-<model>.png` is used when no individual image exists.
+Images are local files, independent of database backups. They do not change in-game appearance.
+The editor does not reconstruct body kits, paint or game assets from IDs.
 
 ## Editing
 

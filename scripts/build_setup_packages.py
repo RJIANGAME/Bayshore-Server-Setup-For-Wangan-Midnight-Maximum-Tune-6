@@ -57,7 +57,7 @@ def main():
     parser.add_argument('--bayshore-root', type=Path, required=True)
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
-    parser.add_argument('--version', default='1.8.0')
+    parser.add_argument('--version', default='1.8.1')
     args = parser.parse_args()
     assets = {}
     with zipfile.ZipFile(args.asset_zip) as previous:
@@ -74,6 +74,7 @@ def main():
     for name, data in assets.items():
         client['client-setup/assets/' + name] = data
     server = {'START-SERVER.bat': (args.setup_root / 'START-SERVER.bat').read_bytes()}
+    server['database-editor/garage.png'] = (args.setup_root / 'database-editor/garage.png').read_bytes()
     for folder in ('server-terminal-setup', 'server-setup', 'server-tools', 'database-editor'):
         server.update(source_files(args.setup_root, folder))
     for name in ('Configure-Server.bat', 'Backup-Player-Data.bat', 'Restore-Player-Data.bat', 'Merge-Player-Data.bat', 'Bayshore-Database-Editor.bat', 'QUICK-START.md'):

@@ -4,7 +4,7 @@ cd /d "%~dp0"
 where py.exe >nul 2>&1
 if not errorlevel 1 (
   py.exe -3 -c "import sys, tkinter; assert sys.version_info >= (3, 10)" >nul 2>&1
-  if errorlevel 1 goto missing_python
+  if errorlevel 1 goto try_python
   where pyw.exe >nul 2>&1
   if not errorlevel 1 (
     start "Bayshore Database Editor" pyw.exe -3 "%~dp0database-editor\BayshoreDatabaseEditor.pyw"
@@ -13,6 +13,7 @@ if not errorlevel 1 (
   py.exe -3 "%~dp0database-editor\BayshoreDatabaseEditor.pyw"
   exit /b
 )
+:try_python
 where python.exe >nul 2>&1
 if not errorlevel 1 (
   python.exe -c "import sys, tkinter; assert sys.version_info >= (3, 10)" >nul 2>&1
