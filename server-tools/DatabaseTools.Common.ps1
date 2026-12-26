@@ -61,6 +61,13 @@ function Invoke-WithDatabasePassword($Settings, [scriptblock]$Action) {
 
 function Ensure-PostgresRunning($Layout, $Settings) {
     Write-Host 'Checking portable PostgreSQL...'
+    $helper = Join-Path $Layout.ServerRoot 'scripts\Postgres.ps1'
+    if ((Test-Path -LiteralPath $helper) -and $Settings.HostName -eq '127.0.0.1') {
+        . $helper
+        $Settings.Port = Start-BayshorePostgres $Layout.ServerRoot
+        Assert-BayshoreLogin $Layout.ServerRoot
+        return
+    }
     $psql = Find-PostgresTool $Layout.ServerRoot 'psql'
     $probeExitCode = Invoke-WithDatabasePassword $Settings {
         $previousPreference = $ErrorActionPreference

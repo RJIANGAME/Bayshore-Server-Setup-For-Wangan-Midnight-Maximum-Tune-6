@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.4
+# Bayshore WMMT6 LAN setup | 1.8.5
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -9,6 +9,10 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
 **Server PC** — extract the Server Setup ZIP to a permanent writable folder and double-click `START-SERVER.bat`. Approve Windows elevation if requested. Setup detects the LAN IP, installs missing components and starts services. Use the same file every day. The server needs internet during installation. Check `server-start.log` for the server IP or a startup error.
+
+**If v1.8.4 stopped at Prisma P1000**, close setup. Keep your existing folder and back it up. Extract the full Server Setup ZIP into that folder so the new `START-SERVER.bat` replaces the old one. Keep `server\.env`, `server\.data`, `server\.runtime` and `server\config.json` together. Run `START-SERVER.bat` again. Your v1.8.4 players can stay as they are.
+
+The server checks its own PostgreSQL data directory. If the saved port is busy, it selects a free loopback port from 15432–15463 and updates both `POSTGRES_URL` and `POSTGRES_PORT` in `server\.env`. The previous file is saved privately beside it. Do not upload these files. Other PostgreSQL installations keep running. If the bundled cluster itself rejects the password, restore the matching `.env` from your backup. Setup never resets an existing password or deletes saves.
 
 **Interrupted v1.8.1 or v1.8.2 setup** — close the old installer, back up the folder and extract the full Server Setup ZIP into it, beside the old `START-SERVER.bat`. Allow replacement of package files. Keep the existing `server\.env`, `server\.data`, `server\.runtime` and `server\config.json`. Run `START-SERVER.bat`. Setup reuses a completed build when possible.
 

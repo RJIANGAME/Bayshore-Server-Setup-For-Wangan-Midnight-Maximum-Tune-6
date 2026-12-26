@@ -155,7 +155,7 @@ Choose and record these values before starting. Substitute them everywhere this 
 | `<DB_USER>` | Recommended: bayshore |
 | `<DB_NAME>` | Recommended: bayshore |
 | `<DB_PASSWORD>` | A long, random, URL-safe password. Never use a guide's example password. |
-| `<DB_PORT>` | Normally 5432 |
+| `<DB_PORT>` | Use POSTGRES_PORT from server/.env (default 5432) |
 | `<ALLNET_PORT>` | Normally 80 |
 | `<MUCHA_PORT>` | Normally 10082 |
 | `<SERVICE_PORT>` | Normally 9002 |
@@ -218,7 +218,7 @@ AMAuth/MUCHA  ←────  WMMT6 drive cabinet via OpenParrot/OpenBanapass
 | TCP | `80` | ALL.Net startup |
 | TCP | `10082` | MUCHA authentication |
 | TCP | `9002` | WMMT6 HTTPS game service and health endpoint |
-| TCP | `5432` | PostgreSQL — keep on loopback only |
+| TCP | `5432` or `15432–15463` | PostgreSQL — keep on loopback only |
 | TCP | `12345` | Local AMAuth-to-MUCHA connection |
 | UDP | `50765` | WMMT6 cabinet/terminal multicast traffic |
 
@@ -235,7 +235,7 @@ For a one-PC setup, WMMT6, MaxiTerminal, AMAuth, Bayshore, and PostgreSQL all ru
 2. MaxiTerminal is community software and may be unsigned. Obtain it from a source you trust, record its SHA-256 hash, and keep the original archive. Do not run a random binary simply because its filename says MaxiTerminal.
 3. OpenParrot and OpenBanapass are game hooks. Build from the identified source revisions when possible and keep hashes of working binaries.
 4. Bayshore uses a self-signed certificate and the game normally uses sslverify=0. Keep the system on a trusted LAN. For remote users, use a VPN. Do not directly port-forward this legacy stack to the public internet.
-5. PostgreSQL must listen on 127.0.0.1 for a one-PC deployment. Never expose TCP 5432 to the internet.
+5. PostgreSQL must listen on 127.0.0.1 for a one-PC deployment. Never expose the PostgreSQL port to the internet.
 6. .env contains a database password. Never commit it, upload it, paste it into chat, or show it in screenshots.
 7. server_wangan.key is a private TLS key. Do not publish it.
 8. Do not disable antivirus or Windows Firewall globally. If a verified file needs an exception, scope it to that exact file/folder and required ports.

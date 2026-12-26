@@ -1,4 +1,4 @@
-# Optional Garage Preview for Bayshore v1.8.4
+# Optional Garage Preview for Bayshore v1.8.5
 
 The viewer is included in the database editor. The server does not need the WMMT6 game.
 

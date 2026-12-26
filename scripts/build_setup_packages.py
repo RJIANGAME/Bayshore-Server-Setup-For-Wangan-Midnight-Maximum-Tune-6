@@ -87,7 +87,7 @@ def main():
     parser.add_argument('--bayshore-root', type=Path, required=True)
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
-    parser.add_argument('--version', default='1.8.5-dev')
+    parser.add_argument('--version', default='1.8.6-dev')
     args = parser.parse_args()
     assets = {}
     with zipfile.ZipFile(args.asset_zip) as previous:
@@ -113,6 +113,8 @@ def main():
         server[name] = (args.setup_root / name).read_bytes()
     for name in APP_FILES:
         server['server/' + name] = (args.bayshore_root / name).read_bytes()
+    for script in ('Postgres.ps1', 'Setup.ps1', 'Start.ps1', 'HealthCheck.ps1'):
+        server['server/scripts/' + script] = (args.setup_root / 'scripts/server' / script).read_bytes()
     fix_server_dependencies(server)
     for folder in ('src', 'prisma'):
         server.update({'server/' + name: data for name, data in source_files(args.bayshore_root, folder)})

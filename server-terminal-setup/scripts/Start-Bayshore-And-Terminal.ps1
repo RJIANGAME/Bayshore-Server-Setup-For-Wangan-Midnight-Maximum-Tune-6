@@ -59,38 +59,6 @@ if ((Get-FileHash -LiteralPath $terminalExe -Algorithm SHA256).Hash -ne [string]
     throw 'Installed MaxiTerminal.exe no longer matches the approved SHA-256. Run configuration again.'
 }
 
-# Start the bundled PostgreSQL before Bayshore. Bayshore's own launcher still
-# handles external/service-based PostgreSQL installations.
-$pgRoot = @(
-    (Join-Path $applicationRoot '.runtime\pgsql'),
-    (Join-Path $applicationRoot '.runtime\postgresql')
-) | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'bin\pg_ctl.exe') } | Select-Object -First 1
-$pgData = Join-Path $applicationRoot '.data\postgres'
-if ($pgRoot -and (Test-Path -LiteralPath $pgData -PathType Container)) {
-    $pgReady = Join-Path $pgRoot 'bin\pg_isready.exe'
-    & $pgReady -h 127.0.0.1 -p 5432 -q
-    if ($LASTEXITCODE -ne 0) {
-        $dataRoot = Join-Path $applicationRoot '.data'
-        New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
-        $pgCtl = Join-Path $pgRoot 'bin\pg_ctl.exe'
-        $pgLog = Join-Path $dataRoot 'postgres.log'
-        $quotedData = '"' + $pgData.Replace('"', '\"') + '"'
-        $quotedLog = '"' + $pgLog.Replace('"', '\"') + '"'
-        $pgOptions = '"-h 127.0.0.1 -p 5432"'
-        $pgArguments = "start -D $quotedData -l $quotedLog -w -o $pgOptions"
-        # Keep PostgreSQL out of the interactive launcher's console process
-        # group. Closing the BAT window must not send Ctrl+C to postgres.
-        $pgStart = Start-Process -FilePath $pgCtl -ArgumentList $pgArguments `
-            -WindowStyle Hidden -PassThru
-        if (-not $pgStart.WaitForExit(30000)) {
-            try { $pgStart.Kill() } catch { }
-            throw 'PostgreSQL startup timed out.'
-        }
-        $pgStart.Refresh()
-        if ($pgStart.ExitCode -ne 0) { throw "PostgreSQL failed to start (pg_ctl exit $($pgStart.ExitCode))." }
-    }
-}
-
 $sourceStart = Join-Path $applicationRoot 'scripts\Start.ps1'
 $portableStart = Join-Path $applicationRoot 'scripts\Start-PublishedServer.ps1'
 if (Test-Path -LiteralPath $portableStart -PathType Leaf) {

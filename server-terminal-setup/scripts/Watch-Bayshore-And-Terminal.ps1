@@ -71,8 +71,20 @@ try {
         $pgRoot = Get-PortablePostgresRoot $applicationRoot
         $databaseOk = $true
         if ($pgRoot) {
-            & (Join-Path $pgRoot 'bin\pg_isready.exe') -h 127.0.0.1 -p 5432 -q
-            $databaseOk = $LASTEXITCODE -eq 0
+            $helper = Join-Path $applicationRoot 'scripts\Postgres.ps1'
+            $databaseOk = $false
+            if (Test-Path -LiteralPath $helper) {
+                . $helper
+                $databaseOk = Test-BayshorePgRunning $applicationRoot
+            } else {
+                & (Join-Path $pgRoot 'bin\pg_ctl.exe') -D (Join-Path $applicationRoot '.data\postgres') status *> $null
+                $databaseOk = $LASTEXITCODE -eq 0
+            }
+            if ($databaseOk) {
+                $pgPort = [int]([IO.File]::ReadAllLines((Join-Path $applicationRoot '.data\postgres\postmaster.pid'))[3])
+                & (Join-Path $pgRoot 'bin\pg_isready.exe') -h 127.0.0.1 -p $pgPort -q
+                $databaseOk = $LASTEXITCODE -eq 0
+            }
         }
 
         if ($serviceOk -and $databaseOk -and $terminal -and $terminalUdp) { $failureCount = 0 } else { $failureCount++ }
