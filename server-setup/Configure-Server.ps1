@@ -15,6 +15,10 @@ foreach ($required in 'package.json', 'scripts\Setup.ps1', 'src\index.ts') {
 if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) {
     throw 'Install Node.js 22 or newer LTS from https://nodejs.org, reopen setup, and try again.'
 }
+$nodeVersion = & node.exe --version
+if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v([0-9]+)\.' -or [int]$Matches[1] -lt 22) {
+    throw "Found Node.js $nodeVersion. Install Node.js 22 or newer LTS and reopen setup."
+}
 if (-not $ServerIp) {
     $existingConfig = Join-Path $BayshoreRoot 'config.json'
     $defaultIp = if (Test-Path -LiteralPath $existingConfig -PathType Leaf) {

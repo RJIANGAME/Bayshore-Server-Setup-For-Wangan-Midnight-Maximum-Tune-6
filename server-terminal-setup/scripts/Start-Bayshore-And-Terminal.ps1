@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Relay.Common.ps1')
 $setupRoot = Split-Path $PSScriptRoot -Parent
 $configPath = Join-Path $setupRoot 'server-terminal.json'
 if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
@@ -98,7 +99,7 @@ if (Test-Path -LiteralPath $portableStart -PathType Leaf) {
 
 $deadline = (Get-Date).AddSeconds(45)
 do {
-    & curl.exe --insecure --silent --fail --connect-timeout 1 "https://127.0.0.1:$servicePort/readyz" *> $null
+    & curl.exe --insecure --silent --fail --connect-timeout 1 --max-time 4 "https://127.0.0.1:$servicePort/readyz" *> $null
     if ($LASTEXITCODE -eq 0) { break }
     Start-Sleep -Seconds 1
 } while ((Get-Date) -lt $deadline)
@@ -122,48 +123,23 @@ do {
 if (-not $udp) { throw 'MaxiTerminal is running but did not bind UDP 50765.' }
 
 $relayEnabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled
-$relayClients = @($config.TerminalRelayClientIps) | ForEach-Object { [string]$_ } | Where-Object { $_ }
-$relay = $null
-if ($relayEnabled -and $relayClients.Count -gt 0) {
-    $relayScript = Join-Path $PSScriptRoot 'Relay-MaxiTerminal.ps1'
-    if (-not (Test-Path -LiteralPath $relayScript -PathType Leaf)) { throw "Terminal relay script is missing: $relayScript" }
-    $relayPidPath = Join-Path $setupRoot 'terminal-relay.pid'
-    if (Test-Path -LiteralPath $relayPidPath -PathType Leaf) {
-        $relayPid = 0
-        if ([int]::TryParse((Get-Content -LiteralPath $relayPidPath -Raw).Trim(), [ref]$relayPid)) {
-            $relayProcess = Get-Process -Id $relayPid -ErrorAction SilentlyContinue
-            $relayCommand = Get-CimInstance Win32_Process -Filter "ProcessId=$relayPid" -ErrorAction SilentlyContinue
-            if ($relayProcess -and
-                ($relayCommand.CommandLine -match 'Relay-MaxiTerminal\.ps1' -or
-                 [string]::IsNullOrWhiteSpace([string]$relayCommand.CommandLine))) {
-                $relay = $relayProcess
-            }
-        }
-    }
-    if (-not $relay) {
-        $relayArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$relayScript`""
-        $relay = Start-Process -FilePath 'powershell.exe' -ArgumentList $relayArgs -WorkingDirectory $setupRoot -WindowStyle Hidden -PassThru
-        Start-Sleep -Seconds 2
-        $relay.Refresh()
-        if ($relay.HasExited) {
-            if ($relay.ExitCode -eq 0) {
-                Write-Host 'Terminal unicast relay is already running.'
-                $relay = $null
-            } else {
-                throw "Terminal unicast relay exited during startup with code $($relay.ExitCode)."
-            }
-        }
-    }
-}
+if ($relayEnabled) {
+    $relayClients = @(Get-RelayTargets $config.TerminalRelayClientIps $serverIp)
+    if (-not $relayClients.Count) { throw 'Configure the cabinet addresses first.' }
+    $relay = Get-RelayProcess $setupRoot
+    if (-not $relay) { $relay = Start-RelayWorker $setupRoot }
+    Write-Host "Waiting for MaxiTerminal to send to $($relayClients -join ', ')..."
+} else { Write-Host 'Relay off. Using native multicast only. To add players run Configure-Server-Terminal.bat.' }
 
-if (-not $SkipWatchdog) {
+if (-not $SkipWatchdog -and $config.WatchdogEnabled -ne $false) {
     $watchdogScript = Join-Path $PSScriptRoot 'Watch-Bayshore-And-Terminal.ps1'
     $watchdogPidPath = Join-Path $setupRoot 'watchdog.pid'
     $watchdogRunning = $false
     if (Test-Path -LiteralPath $watchdogPidPath -PathType Leaf) {
         $watchdogPid = 0
         if ([int]::TryParse((Get-Content -LiteralPath $watchdogPidPath -Raw).Trim(), [ref]$watchdogPid)) {
-            $watchdogRunning = [bool](Get-Process -Id $watchdogPid -ErrorAction SilentlyContinue)
+            $info = Get-CimInstance Win32_Process -Filter "ProcessId=$watchdogPid" -ErrorAction SilentlyContinue
+            $watchdogRunning = $info.Name -eq 'powershell.exe' -and $info.CommandLine -and $info.CommandLine.Contains('"' + $watchdogScript + '"')
         }
     }
     if (-not $watchdogRunning) {
@@ -173,8 +149,19 @@ if (-not $SkipWatchdog) {
     }
 }
 
+if ($relayEnabled) {
+    $deadline = [datetime]::UtcNow.AddSeconds(20)
+    while (-not (Test-RelayHeartbeat $setupRoot $relay $config 5)) {
+        if ($relay.HasExited -or [datetime]::UtcNow -ge $deadline) {
+            Get-Content -LiteralPath (Join-Path $setupRoot 'terminal-relay.log') -Tail 4 -ErrorAction SilentlyContinue | Out-Host
+            throw 'Relay send not confirmed. Keep games closed. Check terminal-relay.log, server IP and firewall. The other services may still be running.'
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    Write-Host 'Heartbeat sent. Use the player menu to verify receipt.'
+}
 Write-Host 'PostgreSQL, Bayshore, and WMMT6 terminal are ready.' -ForegroundColor Green
 Write-Host "Server: https://${serverIp}:$servicePort"
 Write-Host "Terminal PID: $($existing.Id), UDP 50765"
-if ($relay) { Write-Host "Terminal unicast relay PID: $($relay.Id); clients: $($relayClients -join ', ')" }
-if (-not $SkipWatchdog) { Write-Host 'Recovery watchdog: running' }
+if ($relayEnabled) { Write-Host "Terminal unicast relay PID: $($relay.Id); clients: $($relayClients -join ', ')" }
+if (-not $SkipWatchdog -and $config.WatchdogEnabled -ne $false) { Write-Host 'Recovery watchdog: running' }

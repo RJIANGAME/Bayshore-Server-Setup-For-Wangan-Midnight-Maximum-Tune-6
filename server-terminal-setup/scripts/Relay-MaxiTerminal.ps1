@@ -2,12 +2,15 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Relay.Common.ps1')
 $setupRoot = Split-Path $PSScriptRoot -Parent
 $configPath = Join-Path $setupRoot 'server-terminal.json'
 $pidPath = Join-Path $setupRoot 'terminal-relay.pid'
 $logPath = Join-Path $setupRoot 'terminal-relay.log'
 $mutex = [Threading.Mutex]::new($false, 'Local\Bayshore-MaxiTerminal-Unicast-Relay')
-if (-not $mutex.WaitOne(0)) { exit 0 }
+try { $owned = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
+if (-not $owned) { $mutex.Dispose(); exit 0 }
+$statusPath = Join-Path $setupRoot 'terminal-relay.status'
 
 function Write-RelayLog([string]$Message) {
     Add-Content -LiteralPath $logPath -Value ("{0:u} {1}" -f (Get-Date), $Message) -Encoding UTF8
@@ -19,53 +22,72 @@ try {
     $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
     $serverIp = [string]$config.ServerIp
     $enabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled
-    $clientIps = @($config.TerminalRelayClientIps) | ForEach-Object { [string]$_ } | Where-Object { $_ }
-    if (-not $enabled -or $clientIps.Count -eq 0) { exit 0 }
+    if (-not $enabled) { exit 0 }
+    $clientIps = @(Get-RelayTargets $config.TerminalRelayClientIps $serverIp)
+    if (-not $clientIps.Count) { throw 'Relay enabled without cabinet addresses.' }
 
     $serverAddress = $null
     if (-not [Net.IPAddress]::TryParse($serverIp, [ref]$serverAddress) -or
         $serverAddress.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork) {
         throw "Invalid relay ServerIp: $serverIp"
     }
-    $targets = foreach ($clientIp in $clientIps | Sort-Object -Unique) {
-        $address = $null
-        if (-not [Net.IPAddress]::TryParse($clientIp, [ref]$address) -or
-            $address.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or
-            $clientIp -eq $serverIp) {
-            throw "Invalid terminal relay client IPv4 address: $clientIp"
-        }
-        [Net.IPEndPoint]::new($address, 50765)
+    $targets = foreach ($clientIp in $clientIps) {
+        [Net.IPEndPoint]::new([Net.IPAddress]::Parse($clientIp), 50765)
     }
-
+    $signature = "$PID|$serverIp|$($clientIps -join ',')"
+    Remove-Item -LiteralPath $statusPath -Force -ErrorAction SilentlyContinue
     [IO.File]::WriteAllText($pidPath, [string]$PID, [Text.Encoding]::ASCII)
     $udp = [Net.Sockets.UdpClient]::new()
     $udp.ExclusiveAddressUse = $false
     $udp.Client.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket, [Net.Sockets.SocketOptionName]::ReuseAddress, $true)
     $udp.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Any, 50765))
     $udp.JoinMulticastGroup([Net.IPAddress]::Parse('225.0.0.1'), $serverAddress)
-    $udp.Client.ReceiveTimeout = 1000
+    # Ignore Windows UDP port-unreachable reports when a cabinet is offline.
+    if ($env:OS -eq 'Windows_NT') {
+        [void]$udp.Client.IOControl(-1744830452, [byte[]](0,0,0,0), $null) # SIO_UDP_CONNRESET
+    }
     Write-RelayLog "Started (PID $PID); source $serverIp, clients $($clientIps -join ', ')."
 
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $lastWrite = -3
+    $lastGood = 0
+    $lastWarning = 0
+    $lastStatus = 0
     $forwarded = 0
-    $lastStatus = Get-Date
+    $problem = 'No matching local heartbeat. Check MaxiTerminal, its adapter and UDP 50765 firewall rules.'
     while ($true) {
+        $now = $clock.Elapsed.TotalSeconds
+        if ($now - $lastGood -ge 10 -and $now - $lastWarning -ge 10) {
+            Write-RelayLog "WARNING: $problem"
+            $lastWarning = $now
+        }
+        if (-not $udp.Client.Poll(500000, [Net.Sockets.SelectMode]::SelectRead)) { continue }
         $remote = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0)
-        try { $data = $udp.Receive([ref]$remote) }
-        catch [Net.Sockets.SocketException] {
-            if ($_.Exception.SocketErrorCode -eq [Net.Sockets.SocketError]::TimedOut) { continue }
-            throw
-        }
-        if ([string]$remote.Address -ne $serverIp) { continue }
-        $ascii = [Text.Encoding]::ASCII.GetString($data)
-        if ($ascii -notmatch '280811990003') { continue }
+        $data = $udp.Receive([ref]$remote)
+        if (-not $remote.Address.Equals($serverAddress) -or
+            [Text.Encoding]::ASCII.GetString($data) -notmatch '280811990003') { continue }
+        $complete = $true
         foreach ($target in $targets) {
-            [void]$udp.Send($data, $data.Length, $target)
-            $forwarded++
+            try {
+                if ($udp.Send($data, $data.Length, $target) -ne $data.Length) { throw 'Incomplete datagram' }
+                $forwarded++
+            } catch {
+                $problem = "Send failed for $target. $($_.Exception.Message)"
+                $complete = $false
+            }
         }
-        if (((Get-Date) - $lastStatus).TotalSeconds -ge 60) {
-            Write-RelayLog "Healthy; forwarded $forwarded terminal packets since the previous status."
-            $forwarded = 0
-            $lastStatus = Get-Date
+        if (-not $complete) { continue }
+        $lastGood = $now
+        $problem = 'Heartbeat stopped. Check MaxiTerminal, its adapter and UDP 50765 firewall rules.'
+        if ($now - $lastWrite -ge 2) {
+            if ($lastWrite -lt 0) { [IO.File]::WriteAllText($statusPath, $signature) }
+            else { [IO.File]::SetLastWriteTimeUtc($statusPath, [datetime]::UtcNow) }
+            if ($lastWrite -lt 0 -or $now - $lastStatus -ge 60) {
+                Write-RelayLog "Sent $forwarded packets since last report. Check receipt on each cabinet."
+                $lastStatus = $now
+                $forwarded = 0
+            }
+            $lastWrite = $now
         }
     }
 }

@@ -1,9 +1,10 @@
 @echo off
 setlocal
+set "setupFile=%~f0"
 cd /d "%~dp0"
-net session >nul 2>&1
+fltmc >nul 2>&1
 if not "%errorlevel%"=="0" (
-  powershell.exe -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+  powershell.exe -NoProfile -Command "Start-Process -FilePath $env:setupFile -Verb RunAs -Wait"
   exit /b
 )
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Configure-Server-Terminal.ps1"

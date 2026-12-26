@@ -2,6 +2,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Relay.Common.ps1')
 $setupRoot = Split-Path $PSScriptRoot -Parent
 $configPath = Join-Path $setupRoot 'server-terminal.json'
 $pidPath = Join-Path $setupRoot 'watchdog.pid'
@@ -28,7 +29,8 @@ $checkSeconds = if ($null -ne $config.HealthCheckSeconds) { [Math]::Max(10, [int
 $failureThreshold = if ($null -ne $config.HealthFailureThreshold) { [Math]::Max(2, [int]$config.HealthFailureThreshold) } else { 3 }
 $enabled = if ($null -ne $config.WatchdogEnabled) { [bool]$config.WatchdogEnabled } else { $true }
 $relayEnabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled -and @($config.TerminalRelayClientIps).Count -gt 0
-$relayPidPath = Join-Path $setupRoot 'terminal-relay.pid'
+$relayFailures = 0
+$nextRetry = [datetime]::MinValue
 
 if (-not $enabled) { exit 0 }
 [IO.File]::WriteAllText($pidPath, [string]$PID, [Text.Encoding]::ASCII)
@@ -36,7 +38,7 @@ $lastClientActivity = Get-Date
 $failureCount = 0
 $outLog = Join-Path $applicationRoot '.data\bayshore.out.log'
 $lastOutLogWrite = if (Test-Path -LiteralPath $outLog) { (Get-Item -LiteralPath $outLog).LastWriteTimeUtc } else { [datetime]::MinValue }
-Write-WatchdogLog "Started (PID $PID); idle recovery ${idleMinutes}m, health check ${checkSeconds}s."
+Write-WatchdogLog "Started (PID $PID); idle restart enabled=$($config.IdleRestartEnabled -eq $true), health check ${checkSeconds}s."
 
 try {
     while ($true) {
@@ -49,15 +51,18 @@ try {
             Get-NetUDPEndpoint -LocalPort 50765 -ErrorAction SilentlyContinue |
                 Where-Object OwningProcess -eq $terminal.Id | Select-Object -First 1
         }
-        $relayOk = $true
-        if ($relayEnabled) {
-            $relayOk = $false
-            if (Test-Path -LiteralPath $relayPidPath -PathType Leaf) {
-                $relayPid = 0
-                if ([int]::TryParse((Get-Content -LiteralPath $relayPidPath -Raw).Trim(), [ref]$relayPid)) {
-                    $relayCommand = Get-CimInstance Win32_Process -Filter "ProcessId=$relayPid" -ErrorAction SilentlyContinue
-                    $relayOk = $relayCommand.CommandLine -match 'Relay-MaxiTerminal\.ps1'
-                }
+        if ($relayEnabled -and $terminalUdp) {
+            $worker = Get-RelayProcess $setupRoot
+            if (Test-RelayHeartbeat $setupRoot $worker $config) { $relayFailures = 0 }
+            else { $relayFailures++ }
+            if ($relayFailures -ge $failureThreshold -and [datetime]::UtcNow -ge $nextRetry) {
+                Write-WatchdogLog 'Relay missing or stale. Restarting relay only. Check terminal-relay.log if this persists.'
+                try {
+                    if ($worker) { $worker.Kill(); [void]$worker.WaitForExit(3000) }
+                    $null = Start-RelayWorker $setupRoot
+                } catch { Write-WatchdogLog "Relay restart failed: $($_.Exception.Message)" }
+                $relayFailures = 0
+                $nextRetry = [datetime]::UtcNow.AddMinutes(1)
             }
         }
 
@@ -70,7 +75,7 @@ try {
             $databaseOk = $LASTEXITCODE -eq 0
         }
 
-        if ($serviceOk -and $databaseOk -and $terminal -and $terminalUdp -and $relayOk) { $failureCount = 0 } else { $failureCount++ }
+        if ($serviceOk -and $databaseOk -and $terminal -and $terminalUdp) { $failureCount = 0 } else { $failureCount++ }
 
         $clientConnection = Get-NetTCPConnection -LocalPort 80, 10082, $servicePort -ErrorAction SilentlyContinue |
             Where-Object {
@@ -84,7 +89,7 @@ try {
         $reason = $null
         if ($failureCount -ge $failureThreshold) {
             $reason = "health failed $failureCount consecutive times"
-        } elseif (((Get-Date) - $lastClientActivity).TotalMinutes -ge $idleMinutes -and -not $clientConnection) {
+        } elseif (((Get-Date) - $lastClientActivity).TotalMinutes -ge $idleMinutes -and -not $clientConnection -and $config.IdleRestartEnabled -eq $true) {
             $reason = "no LAN client activity for at least $idleMinutes minutes"
         }
 

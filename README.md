@@ -18,19 +18,21 @@
 > [!CAUTION]
 > Use only a clean Japanese WMMT6 game dump that you are legally entitled to possess. This guide does not provide or authorize distribution of copyrighted game data.
 
-## Start here - v1.7.0 (2026-10-04)
+## Start here | 1.8.0
 
-Read the [quick start](QUICK-START.md) for the server and each player PC.
+| Choose your PC | Extract and open | First setup | Daily use |
+| --- | --- | --- | --- |
+| [Server ZIP](releases/Bayshore-WMMT6-Server-Setup-v1.8.0.zip?raw=true) | START-SERVER.bat | 1 installs, 4 edits player IPs | 2 starts, 3 stops, 5 checks the relay |
+| [Player ZIP](releases/Bayshore-WMMT6-Client-Setup-v1.8.0.zip?raw=true) | START-PLAYER.bat | 1 configures a unique cabinet | 2 plays, 3 checks terminal delivery, 4 tests versus |
 
-- [Download Client Setup v1.7.0](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.7.0/Bayshore-WMMT6-Client-Setup-v1.7.0.zip): verified assets included; choose cabinet 1-4 and launch through TeknoParrot.
-- [Download Server Setup v1.7.0](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.7.0/Bayshore-WMMT6-Server-Setup-v1.7.0.zip): Bayshore source and Windows setup tools included; run `Configure-Server.bat` after installing Node.js LTS.
-- Database Editor v1.7.0 adds Players & Cars search/editing, responsive background operations, sorting, exact filters, CSV export, and stale-write protection. Python 3.10+ with Tkinter is required.
-- Cabinet selection now changes the game's zero-based `mPcbId` as well as AMAuth `netID`. Existing calibration and other Service settings are preserved.
-- Esc exits normally. Actual native crashes and failed startup still produce diagnostics.
-- Server setup asks for Wi-Fi terminal relay IPs, backs up existing configuration, and configures the terminal and relay firewall rules.
-- `Check-Multiplayer-Network.bat` checks loss and latency. The terminal relay carries heartbeats only; versus requires a reliable player-to-player LAN connection.
+Read the [quick start and upgrade instructions](QUICK-START.md) before replacing files.
+[Package checksums](releases/SHA256SUMS-v1.8.0.txt) are available for both ZIPs.
 
-Existing users must rerun the new client setup on each PC. For server upgrades, keep the existing player database, `.env`, and `server-terminal.json`; follow the upgrade instructions in the quick start.
+**Race returns to Story Mode?** Close the games and run player option 4 on every PC together.
+Each screen should list all other cabinets. The terminal relay only forwards heartbeats.
+Use [terminal setup](server-terminal-setup/README.md) for relay issues.
+
+The remaining guide covers manual installation and reference material.
 
 ## Universal Client Configurator
 

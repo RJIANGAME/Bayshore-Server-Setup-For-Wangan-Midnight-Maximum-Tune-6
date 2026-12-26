@@ -42,3 +42,77 @@ function Get-WmmtExitOutcome([int]$ExitCode, [bool]$EscapeRequested, [bool]$HasC
     if ($ExitCode -eq 0) { return 'NormalExit' }
     return 'UnexpectedExit'
 }
+
+# Connecting a UDP socket selects a local address without sending a datagram.
+function Get-WmmtLocalIp([string]$Destination) {
+    $socket = [Net.Sockets.UdpClient]::new()
+    try {
+        $socket.Connect([Net.IPAddress]::Parse($Destination), 50765)
+        return $socket.Client.LocalEndPoint.Address.ToString()
+    } finally { $socket.Dispose() }
+}
+
+function Get-WmmtHostsLines([string[]]$Lines, [string]$ServerIp) {
+    $names = 'tenporouter.loc','bbrouter.loc','naominet.jp'
+    foreach ($line in $Lines) {
+        if ($line.Trim() -eq '# Bayshore portable client') { continue }
+        $parts = $line -split '#',2
+        $fields = $parts[0].Trim() -split '\s+'
+        if ($fields.Count -lt 2) { $line; continue }
+        $aliases = @($fields | Select-Object -Skip 1 | Where-Object { $_ -notin $names })
+        if ($aliases.Count -eq $fields.Count - 1) { $line; continue }
+        $entry = if ($aliases.Count) { "$($fields[0]) $($aliases -join ' ')" } else { '' }
+        if ($parts.Count -gt 1) { $entry = "$entry #$($parts[1])".TrimStart() }
+        if ($entry) { $entry }
+    }
+    '# Bayshore portable client'
+    foreach ($name in $names) { "$ServerIp $name" }
+}
+
+# Requests apply to this WLAN client handle only. Never alter driver defaults,
+# roaming policies, system power plans, or another adapter.
+function Start-WmmtWifiSession([string]$AdapterIp) {
+    $handle = [IntPtr]::Zero
+    try {
+        $nic = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            Where-Object { $_.NetworkInterfaceType -eq 'Wireless80211' -and $_.OperationalStatus -eq 'Up' -and
+                $AdapterIp -in @($_.GetIPProperties().UnicastAddresses | ForEach-Object { $_.Address.ToString() }) } |
+            Select-Object -First 1
+        if (-not $nic) { return }
+        if (-not ('WmmtWireless' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WmmtWireless {
+    [DllImport("wlanapi.dll")]
+    public static extern uint WlanOpenHandle(uint version, IntPtr reserved, out uint negotiated, out IntPtr handle);
+    [DllImport("wlanapi.dll")]
+    private static extern uint WlanSetInterface(IntPtr handle, ref Guid adapter, int opcode, uint size, ref int value, IntPtr reserved);
+    [DllImport("wlanapi.dll")]
+    public static extern uint WlanCloseHandle(IntPtr handle, IntPtr reserved);
+    public static uint Set(IntPtr handle, Guid adapter, int opcode, int value) {
+        return WlanSetInterface(handle, ref adapter, opcode, 4, ref value, IntPtr.Zero);
+    }
+}
+'@
+        }
+        $version = [uint32]0
+        $errorCode = [WmmtWireless]::WlanOpenHandle(2,[IntPtr]::Zero,[ref]$version,[ref]$handle)
+        if ($errorCode) { throw "WlanOpenHandle returned $errorCode" }
+        $id = [guid]$nic.Id
+        $stream = [WmmtWireless]::Set($handle,$id,3,1)
+        $scan = [WmmtWireless]::Set($handle,$id,2,0)
+        return [pscustomobject]@{ Handle=$handle; Adapter=$id; Streaming=$stream; Scan=$scan }
+    } catch {
+        if ($handle -ne [IntPtr]::Zero) { [void][WmmtWireless]::WlanCloseHandle($handle,[IntPtr]::Zero) }
+        Write-Warning "Wi-Fi session options unavailable. Continuing normally. $($_.Exception.Message)"
+    }
+}
+
+function Stop-WmmtWifiSession($Session) {
+    if (-not $Session) { return }
+    try {
+        if ($Session.Scan -eq 0) { [void][WmmtWireless]::Set($Session.Handle,$Session.Adapter,2,1) }
+        if ($Session.Streaming -eq 0) { [void][WmmtWireless]::Set($Session.Handle,$Session.Adapter,3,0) }
+    } finally { [void][WmmtWireless]::WlanCloseHandle($Session.Handle,[IntPtr]::Zero) }
+}

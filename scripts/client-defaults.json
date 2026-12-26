@@ -1,0 +1,12 @@
+{
+  "ServerIp": "PROMPT",
+  "AdapterIp": "AUTO",
+  "RouterIp": "AUTO",
+  "GamePath": "SELECT",
+  "TeknoParrotPath": "SELECT",
+  "MaxiTerminalPath": "DISABLED",
+  "ProfileName": "AUTO",
+  "CabinetId": "PROMPT",
+  "DriveSerial": "AUTO",
+  "CustomName": "AUTO"
+}

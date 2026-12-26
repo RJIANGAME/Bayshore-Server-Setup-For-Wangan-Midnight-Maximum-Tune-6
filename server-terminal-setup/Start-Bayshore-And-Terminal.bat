@@ -9,5 +9,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo PostgreSQL, Bayshore, MaxiTerminal, and the recovery watchdog are ready.
+echo Startup checks completed.
 pause

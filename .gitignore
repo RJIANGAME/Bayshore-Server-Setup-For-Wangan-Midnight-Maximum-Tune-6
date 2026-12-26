@@ -12,3 +12,6 @@ server-terminal-setup/terminal-relay.log
 backups/
 *.dump
 __pycache__/
+client-setup/player-local.json
+server-terminal-setup/terminal-relay.status
+server-terminal-setup/*.bak

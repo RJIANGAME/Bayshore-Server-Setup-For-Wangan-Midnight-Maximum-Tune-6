@@ -20,6 +20,8 @@ APP_FILES = (
 
 def source_files(root, folder):
     for path in sorted((root / folder).rglob('*')):
+        if path.is_symlink():
+            continue
         if not path.is_file():
             continue
         relative = path.relative_to(root)
@@ -27,7 +29,11 @@ def source_files(root, folder):
             continue
         if path.suffix in {'.log', '.pid', '.bak', '.pyc'}:
             continue
-        if path.name in {'generated-client-identity.json', 'server-terminal.json'}:
+        if path.suffix.lower() not in {'.ps1', '.bat', '.md', '.py', '.pyw', '.patch', '.txt', '.ts', '.js', '.sql', '.prisma', '.toml'} and relative.as_posix() != 'client-setup/client-config.json':
+            continue
+        if relative.as_posix() == 'client-setup/client-config.json':
+            # Never bundle a workstation's customized paths or network settings.
+            yield relative.as_posix(), (Path(__file__).parent / 'client-defaults.json').read_bytes()
             continue
         yield relative.as_posix(), path.read_bytes()
 
@@ -35,6 +41,8 @@ def source_files(root, folder):
 def write_zip(path, entries):
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as output:
         for name, content in sorted(entries.items()):
+            if name.endswith('.bat'):
+                content = content.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
             info = zipfile.ZipInfo(name, (2026, 10, 4, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             output.writestr(info, content)
@@ -49,7 +57,7 @@ def main():
     parser.add_argument('--bayshore-root', type=Path, required=True)
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
-    parser.add_argument('--version', default='1.7.0')
+    parser.add_argument('--version', default='1.8.0')
     args = parser.parse_args()
     assets = {}
     with zipfile.ZipFile(args.asset_zip) as previous:
@@ -60,9 +68,12 @@ def main():
                 raise ValueError(f'Asset hash mismatch: {name}')
             assets[name] = data
     client = dict(source_files(args.setup_root, 'client-setup'))
+    client['QUICK-START.md'] = (args.setup_root / 'QUICK-START.md').read_bytes()
+    client['START-PLAYER.bat'] = (args.setup_root / 'START-PLAYER.bat').read_bytes()
+    client['client-setup/scripts/Test-Multiplayer-Network.ps1'] = (args.setup_root / 'server-terminal-setup/scripts/Test-Multiplayer-Network.ps1').read_bytes()
     for name, data in assets.items():
         client['client-setup/assets/' + name] = data
-    server = {}
+    server = {'START-SERVER.bat': (args.setup_root / 'START-SERVER.bat').read_bytes()}
     for folder in ('server-terminal-setup', 'server-setup', 'server-tools', 'database-editor'):
         server.update(source_files(args.setup_root, folder))
     for name in ('Configure-Server.bat', 'Backup-Player-Data.bat', 'Restore-Player-Data.bat', 'Merge-Player-Data.bat', 'Bayshore-Database-Editor.bat', 'QUICK-START.md'):

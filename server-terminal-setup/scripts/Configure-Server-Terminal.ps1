@@ -8,6 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Relay.Common.ps1')
 $setupRoot = Split-Path $PSScriptRoot -Parent
 $expectedMaxiHash = 'DF792DE6500F1A9836439535846B12E2391024E98097DE4E7145F29027F262AF'
 
@@ -39,7 +40,8 @@ function Select-MaxiTerminal {
 
 if (-not $BayshoreRoot) {
     $adjacentRoot = Split-Path $setupRoot -Parent
-    if (Test-Path -LiteralPath (Join-Path $adjacentRoot 'config.json') -PathType Leaf) {
+    if ((Test-Path -LiteralPath (Join-Path $adjacentRoot 'config.json') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $adjacentRoot 'server\config.json') -PathType Leaf)) {
         $BayshoreRoot = $adjacentRoot
         Write-Host "Using the adjacent configured Bayshore server: $BayshoreRoot"
     } else { $BayshoreRoot = Select-Folder 'Select the Bayshore server root folder' }
@@ -55,7 +57,15 @@ if (Test-Path -LiteralPath (Join-Path $BayshoreRoot 'config.json') -PathType Lea
     throw "The selected folder is not a configured Bayshore server: $BayshoreRoot"
 }
 
-if (-not $MaxiTerminalPath) { $MaxiTerminalPath = Select-MaxiTerminal }
+if (-not $MaxiTerminalPath) {
+    $installed = Join-Path $applicationRoot 'bin\MaxiTerminal\MaxiTerminal.exe'
+    if ((Test-Path -LiteralPath $installed -PathType Leaf) -and
+        (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -eq $expectedMaxiHash) {
+        $MaxiTerminalPath = $installed
+        Write-Host 'Reusing the verified MaxiTerminal installation.'
+    } elseif ($NonInteractive) { throw 'Supply -MaxiTerminalPath for the first installation.' }
+    else { $MaxiTerminalPath = Select-MaxiTerminal }
+}
 $MaxiTerminalPath = [IO.Path]::GetFullPath($MaxiTerminalPath)
 if ([IO.Path]::GetFileName($MaxiTerminalPath) -ine 'MaxiTerminal.exe') { throw 'The selected file must be named MaxiTerminal.exe.' }
 $actualHash = (Get-FileHash -LiteralPath $MaxiTerminalPath -Algorithm SHA256).Hash
@@ -77,7 +87,7 @@ $servicePort = 9002
 $envPath = Join-Path $applicationRoot '.env'
 if (Test-Path -LiteralPath $envPath -PathType Leaf) {
     $envText = [IO.File]::ReadAllText($envPath)
-    $portMatch = [regex]::Match($envText, '(?m)^SERVICE_PORT=(\d+)$')
+    $portMatch = [regex]::Match($envText, '(?m)^SERVICE_PORT=(\d+)\r?$')
     if ($portMatch.Success) { $servicePort = [int]$portMatch.Groups[1].Value }
 }
 
@@ -85,19 +95,24 @@ $installedConfigPath = Join-Path $setupRoot 'server-terminal.json'
 $existingInstalledConfig = if (Test-Path -LiteralPath $installedConfigPath -PathType Leaf) {
     Get-Content -LiteralPath $installedConfigPath -Raw | ConvertFrom-Json
 } else { $null }
-if (-not $PSBoundParameters.ContainsKey('TerminalRelayClientIp')) {
-    $previousIps = if ($existingInstalledConfig) { @($existingInstalledConfig.TerminalRelayClientIps) } else { @() }
-    Write-Host 'Optional Wi-Fi terminal relay: enter stable cabinet IPv4 addresses separated by commas.'
-    Write-Host 'This helps terminal discovery. Versus still requires a reliable connection between the PCs.'
-    $relayInput = if ($NonInteractive) { '' } else { (Read-Host "Cabinet IPs [Enter keeps: $($previousIps -join ', '); NONE disables]").Trim() }
-    $TerminalRelayClientIp = if ($relayInput -ieq 'NONE') { @() } elseif ($relayInput) { $relayInput -split '[,;\s]+' } else { $previousIps }
-}
-$relayClientIps = @(@($TerminalRelayClientIp) | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ } | Sort-Object -Unique)
-foreach ($clientIp in $relayClientIps) {
-    $parsedClientIp = $null
-    if (-not [Net.IPAddress]::TryParse($clientIp, [ref]$parsedClientIp) -or
-        $parsedClientIp.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or $clientIp -eq $serverIp) {
-        throw "Invalid terminal relay client IPv4 address: $clientIp. No terminal files were changed."
+if ($PSBoundParameters.ContainsKey('TerminalRelayClientIp')) {
+    $relayClientIps = @(Get-RelayTargets $TerminalRelayClientIp $serverIp)
+} else {
+    $previousIps = @()
+    if ($existingInstalledConfig.TerminalRelayEnabled) { $previousIps = @($existingInstalledConfig.TerminalRelayClientIps) }
+    $default = if ($previousIps.Count) { $previousIps -join ', ' } else { 'OFF - multicast only' }
+    Write-Host "Server: $serverIp. For Wi-Fi enter each PLAYER IPv4 from the player menu. Example: 192.168.1.21,192.168.1.22"
+    while ($true) {
+        $answer = if ($NonInteractive) { '' } else { (Read-Host "Player IPs [Enter keeps $default, NONE disables relay]").Trim() }
+        try {
+            $relayClientIps = @()
+            if ($answer -ne 'NONE') {
+                if ($answer) { $relayClientIps = @(Get-RelayTargets $answer $serverIp) }
+                else { $relayClientIps = @(Get-RelayTargets $previousIps $serverIp) }
+                if ($answer -and -not $relayClientIps.Count) { throw 'Enter player addresses or NONE.' }
+            }
+            break
+        } catch { if ($NonInteractive) { throw }; Write-Warning $_.Exception.Message }
     }
 }
 
@@ -148,11 +163,15 @@ $installedConfig = [ordered]@{
     MaxiTerminalPath = $terminalExe
     MaxiTerminalSha256 = $expectedMaxiHash
     WatchdogEnabled = $true
+    IdleRestartEnabled = $false
     IdleRestartMinutes = 60
     HealthCheckSeconds = 10
     HealthFailureThreshold = 3
     TerminalRelayEnabled = $relayClientIps.Count -gt 0
     TerminalRelayClientIps = $relayClientIps
+}
+foreach ($key in 'WatchdogEnabled','IdleRestartEnabled','IdleRestartMinutes','HealthCheckSeconds','HealthFailureThreshold') {
+    if ($null -ne $existingInstalledConfig.$key) { $installedConfig[$key] = $existingInstalledConfig.$key }
 }
 [IO.File]::WriteAllText($installedConfigPath, ($installedConfig | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
 
@@ -174,4 +193,5 @@ Write-Host "Server IP: $serverIp"
 Write-Host "Game service: https://${serverIp}:$servicePort"
 Write-Host "Terminal: $terminalExe"
 if ($relayClientIps.Count -gt 0) { Write-Host "Terminal unicast relay clients: $($relayClientIps -join ', ')" }
+else { Write-Host 'Relay OFF. Players must receive native multicast.' }
 Write-Host 'Run Start-Bayshore-And-Terminal.bat for daily startup.'

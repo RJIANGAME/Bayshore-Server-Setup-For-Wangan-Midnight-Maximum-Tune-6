@@ -192,7 +192,8 @@ function Start-BorderlessSession([Diagnostics.Process]$GameProcess) {
         Height = $targetHeight
         Aspect = ('{0:g}:{1:g}' -f $aspectWidth, $aspectHeight)
     }
-    Set-BorderlessWindow $state
+    try { Set-BorderlessWindow $state }
+    catch { Stop-BorderlessSession $state; throw }
     return $state
 }
 
@@ -320,6 +321,7 @@ function Save-LatestWerReport([datetime]$StartedAt) {
     Write-LaunchLog "Copied the latest WER report to $destination"
 }
 
+$wifiSession = $null
 $startedAuth = $null
 $game = $null
 $launchStarted = Get-Date
@@ -340,7 +342,11 @@ try {
     Stop-ProcessAtPath 'muchacd' $muchaExe
 
     Write-LaunchLog 'Checking Bayshore before starting the cabinet.'
-    & curl.exe --insecure --silent --fail --max-time 5 "$serverUri/readyz" *> $null
+    foreach ($attempt in 1..3) {
+        & curl.exe --noproxy '*' --insecure --silent --fail --max-time 5 "$serverUri/readyz" *> $null
+        if ($LASTEXITCODE -eq 0) { break }
+        if ($attempt -lt 3) { Start-Sleep -Seconds 2 }
+    }
     if ($LASTEXITCODE -ne 0) { throw "Bayshore is not ready at $serverUri. Start the server stack before the client." }
 
     $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '225.0.0.1/32' -ErrorAction SilentlyContinue |
@@ -350,6 +356,17 @@ try {
         } | Select-Object -First 1
     if (-not $route) { throw "The WMMT6 multicast route 225.0.0.1/32 is missing from adapter $adapterIp. Run Configure-Client.bat again as administrator." }
 
+    $multicastIp = Get-WmmtLocalIp '225.0.0.1'
+    $serviceIp = Get-WmmtLocalIp ([uri]$serverUri).Host
+    Write-LaunchLog "Cabinet=$($config.CabinetId) Multicast=$multicastIp Service=$serviceIp"
+    if ($multicastIp -ne $adapterIp -or $serviceIp -ne $adapterIp) {
+        throw "Network mismatch: game $adapterIp, multicast $multicastIp, server route $serviceIp. Disconnect unused adapters or VPN and rerun Configure-Client.bat."
+    }
+
+    if ($config.WifiSession -ne $false) {
+        $wifiSession = Start-WmmtWifiSession $adapterIp
+        if ($wifiSession) { Write-LaunchLog "Wi-Fi requests (0=accepted): streaming=$($wifiSession.Streaming) pauseBackgroundScan=$($wifiSession.Scan)" }
+    }
     Write-LaunchLog 'Starting AMAuth directly (OpenParrot is not injected into AMAuth).'
     $startedAuth = Start-Process -FilePath $authExe -WorkingDirectory (Split-Path $authExe -Parent) `
         -WindowStyle Minimized -PassThru
@@ -376,8 +393,13 @@ try {
     $gameStartedAt = $game.StartTime
     [WmmtExitMonitor]::Start($game.Id)
     if ($Borderless) {
-        $borderlessState = Start-BorderlessSession $game
-        Write-LaunchLog "Borderless mode active at $($borderlessState.Width)x$($borderlessState.Height), aspect $($borderlessState.Aspect); unused monitor area is black."
+        try {
+            $borderlessState = Start-BorderlessSession $game
+            Write-LaunchLog "Borderless mode active at $($borderlessState.Width)x$($borderlessState.Height), aspect $($borderlessState.Aspect); unused monitor area is black."
+        } catch {
+            if ($game.HasExited) { throw }
+            Write-LaunchLog "Window adjustment unavailable. Keeping AMAuth running. $($_.Exception.Message)"
+        }
     }
     Write-LaunchLog 'Waiting for wmn6r.exe to exit.'
     while (-not $game.HasExited) {
@@ -386,7 +408,13 @@ try {
             if ($liveWindow -ne [IntPtr]::Zero -and $liveWindow -ne $borderlessState.Window) {
                 $borderlessState.Window = $liveWindow
             }
-            Set-BorderlessWindow $borderlessState
+            # Window recreation during a mode transition must not end the auth session.
+            try { Set-BorderlessWindow $borderlessState }
+            catch {
+                Write-LaunchLog "Disabling borderless adjustment for this session. $($_.Exception.Message)"
+                Stop-BorderlessSession $borderlessState
+                $borderlessState = $null
+            }
         }
         Start-Sleep -Milliseconds 500
         $game.Refresh()
@@ -400,7 +428,12 @@ try {
         Write-LaunchLog "Game closed normally ($outcome)."
         $exitCode = 0
     } else {
-        Save-LatestWerReport $gameStartedAt
+        Write-LaunchLog "Outcome=$outcome AMAuthExited=$($startedAuth.HasExited) Cabinet=$($config.CabinetId)"
+        try {
+            $event = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$gameStartedAt} -MaxEvents 20 -ErrorAction Stop |
+                Where-Object { $_.Properties[0].Value -eq 'wmn6r.exe' } | Select-Object -First 1
+            if ($event) { Write-LaunchLog "Windows fault module=$($event.Properties[3].Value) exception=$($event.Properties[6].Value)" }
+        } catch { Write-LaunchLog 'No Windows application fault details available yet.' }
         throw "WMMT6 terminated unexpectedly (exit code $exitCode, runtime ${runtime}s). See $logPath"
     }
 }
@@ -410,6 +443,7 @@ catch {
     $exitCode = 1
 }
 finally {
+    Stop-WmmtWifiSession $wifiSession
     [WmmtExitMonitor]::Stop()
     Stop-BorderlessSession $borderlessState
     if ($startedAuth -and -not $startedAuth.HasExited) {

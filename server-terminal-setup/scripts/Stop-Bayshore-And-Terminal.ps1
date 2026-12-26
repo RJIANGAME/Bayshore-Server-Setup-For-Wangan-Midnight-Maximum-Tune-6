@@ -2,6 +2,7 @@
 param([switch]$KeepWatchdog)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Relay.Common.ps1')
 $setupRoot = Split-Path $PSScriptRoot -Parent
 $configPath = Join-Path $setupRoot 'server-terminal.json'
 if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
@@ -16,22 +17,20 @@ if (-not $KeepWatchdog) {
     if (Test-Path -LiteralPath $watchdogPidPath -PathType Leaf) {
         $watchdogPid = 0
         if ([int]::TryParse((Get-Content -LiteralPath $watchdogPidPath -Raw).Trim(), [ref]$watchdogPid) -and $watchdogPid -ne $PID) {
-            Stop-Process -Id $watchdogPid -Force -ErrorAction SilentlyContinue
+            $info = Get-CimInstance Win32_Process -Filter "ProcessId=$watchdogPid" -ErrorAction SilentlyContinue
+            $path = Join-Path $PSScriptRoot 'Watch-Bayshore-And-Terminal.ps1'
+            if ($info.Name -eq 'powershell.exe' -and $info.CommandLine -and $info.CommandLine.Contains('"' + $path + '"')) {
+                Stop-Process -Id $watchdogPid -Force -ErrorAction Stop
+            }
         }
         Remove-Item -LiteralPath $watchdogPidPath -Force -ErrorAction SilentlyContinue
     }
 }
 
-$relayPidPath = Join-Path $setupRoot 'terminal-relay.pid'
-if (Test-Path -LiteralPath $relayPidPath -PathType Leaf) {
-    $relayPid = 0
-    if ([int]::TryParse((Get-Content -LiteralPath $relayPidPath -Raw).Trim(), [ref]$relayPid) -and $relayPid -ne $PID) {
-        $relayCommand = Get-CimInstance Win32_Process -Filter "ProcessId=$relayPid" -ErrorAction SilentlyContinue
-        if ($relayCommand.CommandLine -match 'Relay-MaxiTerminal\.ps1') {
-            Stop-Process -Id $relayPid -Force -ErrorAction SilentlyContinue
-        }
-    }
-    Remove-Item -LiteralPath $relayPidPath -Force -ErrorAction SilentlyContinue
+$relay = Get-RelayProcess $setupRoot
+if ($relay) { $relay.Kill(); [void]$relay.WaitForExit(3000) }
+foreach ($file in 'terminal-relay.pid','terminal-relay.status') {
+    Remove-Item -LiteralPath (Join-Path $setupRoot $file) -Force -ErrorAction SilentlyContinue
 }
 
 Get-Process -Name 'MaxiTerminal' -ErrorAction SilentlyContinue |

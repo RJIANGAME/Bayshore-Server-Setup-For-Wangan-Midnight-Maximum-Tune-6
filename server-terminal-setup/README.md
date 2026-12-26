@@ -1,43 +1,33 @@
-# Bayshore WMMT6 server terminal setup
+# MaxiTerminal | server PC
 
-This tool configures the WMMT6 1.03.04 terminal service required for cabinets to pass the Wangan Terminal link and serial checks.
+Use **START-SERVER.bat** in the installation folder. First installation uses option 1.
+To change players, close the games, stop with 3, configure with 4 and start with 2.
+For a standalone terminal folder use Configure-Server-Terminal.bat.
 
-1. Extract this folder on the Bayshore server PC.
-2. Run `Configure-Server-Terminal.bat` as administrator.
-3. Select the configured Bayshore root (automatically detected when adjacent) and your legally obtained `MaxiTerminal.exe` when prompted.
-4. Enter stable Wi-Fi cabinet IPv4 addresses separated by commas for the optional terminal relay. Enter keeps existing addresses; `NONE` disables it. No JSON editing is needed.
-5. Setup verifies the approved SHA-256, backs up existing configuration, copies the executable into the server, generates `config.json` from Bayshore's `serverIp` and `SERVICE_PORT`, and creates scoped UDP 50765 firewall rules for the terminal and enabled relay.
-6. Use `Start-Bayshore-And-Terminal.bat` for an interactive clean restart, or the repository-root `Start-Bayshore.cmd` for idempotent automatic startup. Both start PostgreSQL, Bayshore, MaxiTerminal, the optional terminal relay, and the recovery watchdog.
-7. Use `Stop-Bayshore-And-Terminal.bat` to stop the watchdog, relay, terminal, Bayshore, and bundled PostgreSQL instance.
+Setup detects the adjacent server or server subfolder and reuses a verified installed
+MaxiTerminal.exe. Otherwise select your own copy. Type the player IPv4 addresses from
+START-PLAYER.bat separated by commas. Enter preserves the previous active list.
+NONE turns off unicast. Setup backs up the configuration before writing settings.
 
-The watchdog checks the database, Bayshore `/readyz`, MaxiTerminal, UDP 50765, and the enabled terminal relay every 10 seconds. Three failed checks restart the complete stack. It also refreshes the complete stack after 60 minutes without LAN client activity, preventing stale idle services from rejecting the next cabinet. Settings are stored in `server-terminal.json`; set `WatchdogEnabled` to `false` to disable it or change `IdleRestartMinutes` (minimum 5). Recovery history is written to `watchdog.log`.
+## Verify delivery
 
-## Wi-Fi multicast relay
+1. Server option 5 checks the relay process and a recent successful send to every
+   listed address. Startup waits up to 20 seconds. Check terminal-relay.log for errors.
+2. Player option 3 checks receipt on that player. Run it before starting the game.
+3. For a return to Story Mode run player option 4 simultaneously on all players.
+   The relay sends terminal heartbeats only. It does not carry race traffic.
 
-If versus returns to Story Mode selection, first check that each game Service
-menu shows a different cabinet number. Update client setup to v1.7.0 and rerun
-it on both PCs. The previous selector changed AMAuth but left the game's PCB
-number at 2. The game stores cabinet 1-4 as `mPcbId` 0-3.
+## Recovery
 
-Run `Check-Multiplayer-Network.bat` for a read-only loss/latency check. Copy this
-server setup folder to a player PC and run the check against the other player's
-IP to test that direct path. Failed ICMP replies can also mean an offline PC or
-a firewall blocking ping. A stable server connection does not prove the
-player-to-player connection is stable. Test with both PCs on Ethernet and the
-same LAN; the terminal relay does not relay race traffic.
+The watchdog checks PostgreSQL, Bayshore, MaxiTerminal and UDP 50765 every 10 seconds.
+Three consecutive core failures trigger stack recovery. A relay without a successful
+send for 15 seconds is stale. Three failed relay checks restart only the relay,
+at most once a minute. See watchdog.log. Idle restarts are opt-in via
+`IdleRestartEnabled` in server-terminal.json. Configure `IdleRestartMinutes` for the interval.
+Set `WatchdogEnabled` to false to disable monitoring.
 
-Some wireless routers pass a cabinet's multicast packets to the server but intermittently drop MaxiTerminal's return multicast packets. When this occurs, the cabinet remains at "Connecting to Wangan Terminal" even though MaxiTerminal is healthy. The optional relay copies only MaxiTerminal heartbeat packets from UDP 50765 to each configured cabinet as ordinary unicast traffic.
-
-Add stable cabinet IPv4 addresses to `server-terminal.json`:
-
-```json
-"TerminalRelayEnabled": true,
-"TerminalRelayClientIps": ["192.168.0.10", "192.168.0.4"]
-```
-
-The interactive installer now asks for these addresses. When automating setup, call `scripts\Configure-Server-Terminal.ps1 -TerminalRelayClientIp <IP1>,<IP2>` or use `-NonInteractive` to preserve existing relay addresses without a prompt. The relay starts and stops with the stack, writes `terminal-relay.log`, and is monitored by the watchdog. Ethernet remains preferable; terminal heartbeats over unicast do not guarantee a stable versus connection.
-
-Daily start requests administrator elevation only when Windows IIS owns TCP 80. In that case it stops IIS, changes its startup type to Manual, and continues automatically after the normal UAC approval. Run `Configure-Server-Terminal.bat` as administrator once to create the firewall rule. The repository-root `Start-Bayshore.cmd` is safe for automatic startup and does not restart an already healthy stack. PostgreSQL is launched in a detached hidden process so closing a launcher window cannot send Ctrl+C to the database and leave every cabinet showing a terminal `NG` result.
+Daily startup may request elevation and stop IIS services on a port 80 conflict,
+changing their startup type to Manual. Use a dedicated server PC.
 
 The ZIP does not contain MaxiTerminal because no redistribution license is available. The approved WMMT6 executable SHA-256 is `DF792DE6500F1A9836439535846B12E2391024E98097DE4E7145F29027F262AF`.
 

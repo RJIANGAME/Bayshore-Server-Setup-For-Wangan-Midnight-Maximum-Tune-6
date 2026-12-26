@@ -17,33 +17,19 @@ $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 function Require-IPv4([string]$Name, [string]$Value) {
     $parsed = $null
     if (-not [Net.IPAddress]::TryParse($Value, [ref]$parsed) -or
-        $parsed.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork) {
+        $parsed.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or $parsed.ToString() -ne $Value) {
         throw "$Name must be a valid IPv4 address in client-config.json."
     }
 }
 
-$autoNetwork = $null
-if ($config.AdapterIp -eq 'AUTO' -or $config.RouterIp -eq 'AUTO') {
-    $autoNetwork = Get-NetIPConfiguration |
-        Where-Object {
-            $_.NetAdapter.Status -eq 'Up' -and $_.IPv4Address -and $_.IPv4DefaultGateway
-        } |
-        Sort-Object { $_.NetIPv4Interface.InterfaceMetric } |
-        Select-Object -First 1
-    if (-not $autoNetwork) {
-        throw 'AUTO network detection failed. Set ServerIp, AdapterIp, and RouterIp manually in client-config.json.'
-    }
-}
-
-$adapterIp = if ($config.AdapterIp -eq 'AUTO') { [string]$autoNetwork.IPv4Address.IPAddress } else { [string]$config.AdapterIp }
-$routerIp = if ($config.RouterIp -eq 'AUTO') { [string]$autoNetwork.IPv4DefaultGateway.NextHop } else { [string]$config.RouterIp }
+. (Join-Path $clientRoot 'launcher\WMMT6-Client.Common.ps1')
 $configuredServerIp = [string]$config.ServerIp
 if ([string]::IsNullOrWhiteSpace($configuredServerIp) -or $configuredServerIp -in @('PROMPT', 'SELECT', 'AUTO')) {
     do {
         $serverIp = (Read-Host 'Enter the Bayshore server IPv4 address (example: 192.168.0.25)').Trim()
         $parsedServerIp = $null
         $validServerIp = [Net.IPAddress]::TryParse($serverIp, [ref]$parsedServerIp) -and
-            $parsedServerIp.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork
+            $parsedServerIp.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork -and $parsedServerIp.ToString() -eq $serverIp
         if (-not $validServerIp) {
             Write-Warning 'Enter a valid IPv4 address, such as 192.168.0.25.'
         }
@@ -53,6 +39,16 @@ if ([string]::IsNullOrWhiteSpace($configuredServerIp) -or $configuredServerIp -i
 }
 
 Require-IPv4 'ServerIp' $serverIp
+$adapterIp = if ($config.AdapterIp -eq 'AUTO') { Get-WmmtLocalIp $serverIp } else { [string]$config.AdapterIp }
+$adapter = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $adapterIp -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $adapter -or $adapterIp -eq $serverIp) { throw "Use the separate server PC's LAN IPv4. Check the route to $serverIp and AdapterIp." }
+$routerIp = if ($config.RouterIp -eq 'AUTO') {
+    $gateway = Get-NetRoute -InterfaceIndex $adapter.InterfaceIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+        Sort-Object RouteMetric | Select-Object -First 1
+    if (-not $gateway) { throw "No default gateway on $adapterIp. Check your LAN or set RouterIp in client-config.json." }
+    [string]$gateway.NextHop
+} else { [string]$config.RouterIp }
+Write-Host "Player IP: $adapterIp ($($adapter.InterfaceAlias)). Give this IP to the server operator."
 Require-IPv4 'AdapterIp' $adapterIp
 Require-IPv4 'RouterIp' $routerIp
 $config.ServerIp = $serverIp
@@ -288,6 +284,10 @@ if (-not (Test-Path -LiteralPath $preflightUserProfile -PathType Leaf)) {
     throw "TeknoParrot user profile is missing: $preflightUserProfile. Configure WMMT6 once in TeknoParrot, then run setup again. No client files were changed."
 }
 $preflightProfileXml = [xml](Get-Content -LiteralPath $preflightUserProfile -Raw)
+if (-not $preflightProfileXml.SelectSingleNode('/GameProfile/GamePath') -or
+    -not $preflightProfileXml.SelectSingleNode('/GameProfile/ConfigValues')) {
+    throw 'Profile missing GamePath or ConfigValues. Save the WMMT6 profile in TeknoParrot first.'
+}
 $preflightProfileTexts = @(
     [IO.File]::ReadAllText($preflightBaseProfile.FullName),
     [IO.File]::ReadAllText($preflightUserProfile)
@@ -320,7 +320,6 @@ if (-not ($msvcr100Candidates | Where-Object { Test-Path -LiteralPath $_ -PathTy
 if (-not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $config.AdapterIp -ErrorAction SilentlyContinue | Select-Object -First 1)) {
     throw "The selected client IPv4 address is not assigned to this computer: $($config.AdapterIp). No client files were changed."
 }
-. (Join-Path $launcherSourceRoot 'WMMT6-Client.Common.ps1')
 $gameSettingsPath = Join-Path $gameRoot 'TP\setting.lua.gz'
 $gameSettingsSource = if (Test-Path -LiteralPath $gameSettingsPath -PathType Leaf) { $gameSettingsPath } else { [string]$resolvedClientAssets['setting.lua.gz'] }
 $configuredGameSettings = Set-WmmtCabinetSettings ([IO.File]::ReadAllBytes($gameSettingsSource)) $cabinetId
@@ -397,31 +396,10 @@ foreach ($item in $replacements.GetEnumerator()) {
 }
 [IO.File]::WriteAllText($amConfigPath, $amConfig, $encoding)
 
-$gameProfilesRoot = Join-Path $tpRoot 'GameProfiles'
-$requestedProfile = if ($config.PSObject.Properties.Name -contains 'ProfileName') { [string]$config.ProfileName } else { 'AUTO' }
-$baseProfile = $null
-if ($requestedProfile -and $requestedProfile -ne 'AUTO') {
-    $requestedFile = if ($requestedProfile.EndsWith('.xml', [StringComparison]::OrdinalIgnoreCase)) { $requestedProfile } else { "$requestedProfile.xml" }
-    $candidate = Join-Path $gameProfilesRoot $requestedFile
-    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $baseProfile = Get-Item -LiteralPath $candidate }
-    else { throw "Requested TeknoParrot profile is missing: $candidate" }
-} else {
-    $baseProfile = Get-ChildItem -LiteralPath $gameProfilesRoot -Filter '*.xml' -File |
-        Where-Object { $_.BaseName -match '(?i)(WMMT.?6|Wangan.*Maximum.*Tune.*6)' -and $_.BaseName -notmatch '(?i)(6R|6RR|Bayshore)' } |
-        Sort-Object @{ Expression = { if ($_.BaseName -ieq 'WMMT6') { 0 } else { 1 } } }, Name |
-        Select-Object -First 1
-    if (-not $baseProfile) {
-        $baseProfile = Get-ChildItem -LiteralPath $gameProfilesRoot -Filter '*.xml' -File |
-            Where-Object {
-                $text = Get-Content -LiteralPath $_.FullName -Raw
-                $text -match '(?i)(WMMT.?6|Wangan Midnight Maximum Tune 6)' -and $text -notmatch '(?i)(WMMT.?6R|Maximum Tune 6R)'
-            } |
-            Select-Object -First 1
-    }
-    if (-not $baseProfile) { throw 'Could not auto-detect a WMMT6 TeknoParrot profile. Set ProfileName in client-config.json.' }
-}
-
-$profilePath = Join-Path (Join-Path $tpRoot 'UserProfiles') $baseProfile.Name
+# Apply exactly the profile validated before the first write.
+$gameProfilesRoot = $preflightProfilesRoot
+$baseProfile = $preflightBaseProfile
+$profilePath = $preflightUserProfile
 if (-not (Test-Path -LiteralPath $profilePath -PathType Leaf)) { throw "TeknoParrot user profile disappeared during setup: $profilePath" }
 
 $identityPath = Join-Path $clientRoot 'generated-client-identity.json'
@@ -571,6 +549,7 @@ $safeLauncherSettings = [ordered]@{
     ServerUri = "https://$($config.ServerIp):9002"
     OpenParrotPath = $installedOpenParrotPath
     OpenParrotSha256 = $installedOpenParrotHash
+    WifiSession = $true
     AspectWidth = 16
     AspectHeight = 9
 }
@@ -602,12 +581,7 @@ if ($maxiExe) {
 
 $hostsPath = Join-Path $env:WINDIR 'System32\drivers\etc\hosts'
 Backup-File $hostsPath
-$hosts = [IO.File]::ReadAllLines($hostsPath) |
-    Where-Object { $_ -notmatch '(?i)\b(tenporouter\.loc|bbrouter\.loc|naominet\.jp)\b' -and $_ -notmatch '^# Bayshore portable client' }
-$hosts += '# Bayshore portable client'
-$hosts += "$($config.ServerIp) tenporouter.loc"
-$hosts += "$($config.ServerIp) bbrouter.loc"
-$hosts += "$($config.ServerIp) naominet.jp"
+$hosts = @(Get-WmmtHostsLines ([IO.File]::ReadAllLines($hostsPath)) $config.ServerIp)
 [IO.File]::WriteAllLines($hostsPath, $hosts, [Text.UTF8Encoding]::new($false))
 
 $adapter = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $config.AdapterIp -ErrorAction Stop | Select-Object -First 1
@@ -670,6 +644,9 @@ if ($regProcess.ExitCode -ne 0) {
 }
 
 Write-Host ''
+$local = [ordered]@{ AdapterIp = $adapterIp; ServerIp = $serverIp; CabinetId = $cabinetId; Launcher = $safeLauncherBat }
+[IO.File]::WriteAllText((Join-Path $clientRoot 'player-local.json'), ($local | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+Write-Host "Cabinet $cabinetId - add $adapterIp to the server relay for Wi-Fi."
 Write-Host 'WMMT6 client configuration completed successfully.' -ForegroundColor Green
 Write-Host "Backups: $backupRoot"
 Write-Host "Server: https://$($config.ServerIp):9002"
