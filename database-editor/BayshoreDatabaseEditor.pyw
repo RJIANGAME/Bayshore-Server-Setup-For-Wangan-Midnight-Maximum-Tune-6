@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import webbrowser
 import io
 import os
 import queue
@@ -20,7 +21,7 @@ from urllib.parse import unquote, urlparse
 
 
 NULL_MARKER = "__BAYSHORE_DATABASE_EDITOR_NULL_7D3A9C__"
-EDITOR_VERSION = "1.8.1"
+EDITOR_VERSION = "1.8.1 + Garage Preview"
 PLAYER_PAGE = 100
 CAR_FIELDS = (
     ("name", "Car name"), ("title", "Title"),
@@ -285,6 +286,12 @@ SELECT u.id AS "Player ID", u."accessCode" AS "Access code", u."chipId" AS "Card
 FROM "User" u {where} ORDER BY u.id DESC LIMIT {PLAYER_PAGE + 1} OFFSET {offset};
 ''')
 
+    def time_attack(self, car_id):
+        if not re.fullmatch("[0-9]+", str(car_id)):
+            raise ValueError("Select a valid car first.")
+        return self.query(f'SELECT course, "isMorning", time, "tunePower", "tuneHandling" '
+                          f'FROM "TimeAttackRecord" WHERE "carId"={int(car_id)} ORDER BY course, time;')[1]
+
     def player_details(self, user_id: str):
         if not user_id.isdecimal():
             raise ValueError("Invalid player ID.")
@@ -488,6 +495,26 @@ class GaragePreview(Canvas):
         else:
             label(x, h*.915, "Click to expand  ↗", line, muted)
             label(right, h*.915, "AURA  " + stat("aura"), line, muted, "e")
+
+
+def race_time(milliseconds):
+    minutes, rest = divmod(int(milliseconds), 60000)
+    seconds, ms = divmod(rest, 1000)
+    return f"{minutes}:{seconds:02d}.{ms:03d}"
+
+
+def mode_summary(data):
+    def value(key):
+        return f"{int(data[key]):,}" if str(data.get(key,"")).isdecimal() else "—"
+    groups = [
+        ("STORY", "#6ae3ff", (("Plays","stPlayCount"),("Clears","stClearCount"),
+                              ("Win streak","stConsecutiveWins"),("Best streak","stConsecutiveWinsMax"))),
+        ("VERSUS", "#ffcd62", (("Races","vsPlayCount"),("Stars","vsStarCount"),
+                               ("Best stars","vsStarCountMax"),("Triple medals","vsTripleStarMedals"))),
+        ("GHOST", "#cbafff", (("Plays","rgPlayCount"),("Wins","rgWinCount"),
+                              ("Trophies","rgTrophy"),("Level","ghostLevel"))),
+    ]
+    return [(name, color, [(label, value(key)) for label, key in fields]) for name, color, fields in groups]
 
 
 class DatabaseEditor:
@@ -763,11 +790,126 @@ class DatabaseEditor:
         window.minsize(660, 330)
         tools = ttk.Frame(window, padding=6)
         tools.pack(side="bottom", fill="x")
-        ttk.Label(tools, text="Preview follows the selected car. Images are stored locally.").pack(side="left")
+        ttk.Button(tools, text="3D model & parts", command=self.model_viewer).pack(side="left", padx=5)
+        ttk.Button(tools, text="Game modes", command=self.game_modes).pack(side="left", padx=5)
         ttk.Button(tools, text="Use car image...", command=self.choose_car_image).pack(side="right")
         self.garage_large = GaragePreview(window, self.server_root, large=True)
         self.garage_large.pack(fill="both", expand=True)
         self.refresh_garage()
+
+    def game_modes(self):
+        if self.busy or not self.car_selected_row:
+            return
+        car = dict(zip((c.name for c in self.car_columns), self.car_selected_row))
+        def display(times):
+            window = Toplevel(self.root)
+            window.title(f"Game modes   /   {car.get('name')}   /   Car {car['carId']}   /   Saved data")
+            window.geometry("850x510")
+            window.minsize(700,440)
+            top = Canvas(window, height=212, bg="#081326", highlightthickness=0)
+            top.pack(fill="x")
+            def draw(event):
+                top.delete("all")
+                width = event.width/3
+                for i,(title,color,lines) in enumerate(mode_summary(car)):
+                    x = i*width
+                    top.create_rectangle(x+9,10,x+width-9,202,fill="#112339",outline="")
+                    top.create_rectangle(x+9,10,x+width-9,14,fill=color,outline="")
+                    top.create_text(x+24,40,text=title,fill=color,anchor="w",font=("Segoe UI",13,"bold"))
+                    for j,(label,val) in enumerate(lines):
+                        top.create_text(x+24,77+j*32,text=label,anchor="w",fill="#b9cbe2",font=("Segoe UI",10))
+                        top.create_text(x+width-24,77+j*32,text=val,anchor="e",fill="white",font=("Segoe UI",12,"bold"))
+            top.bind("<Configure>",draw)
+            ttk.Label(window,text=f"Time Attack    /    {len(times)} saved records",padding=10).pack(anchor="w")
+            grid = ttk.Treeview(window,show="headings")
+            scroll = ttk.Scrollbar(window,orient="vertical",command=grid.yview)
+            grid.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right",fill="y")
+            grid.pack(fill="both",expand=True,padx=10,pady=(0,10))
+            self._fill_grid(grid,["Course ID","Session","Time","Power","Handling"],
+                            [[course,"Morning" if morning=="t" else "Night",race_time(t),power,handling]
+                             for course,morning,t,power,handling in times])
+            for key in grid["columns"]:
+                grid.column(key,stretch=True)
+            self._set_status("Showing saved mode records for car "+car["carId"])
+        self._run_task("Loading Time Attack records...",lambda: self.db.time_attack(car["carId"]),display)
+
+    def model_viewer(self):
+        if self.busy:
+            return
+        import garage3d
+        data = dict(zip((c.name for c in self.car_columns), self.car_selected_row or []))
+        window = Toplevel(self.root)
+        window.title("Bayshore  /  Local 3D preview")
+        window.resizable(False,False)
+        panel = ttk.Frame(window,padding=18)
+        panel.pack(fill="both",expand=True)
+        ttk.Label(panel,text=f"Car {data.get('carId','—')}    /    Model {data.get('model','—')}    /    Visual {data.get('visualModel','—')}",
+                  font=("Segoe UI",12,"bold")).pack(anchor="w")
+        ttk.Label(panel,text="Use a private player export on a server without WMMT6.").pack(anchor="w",pady=6)
+        tools = ttk.Frame(panel)
+        tools.pack(fill="x",pady=6)
+        status = StringVar(window,value="Open a .wmgarage pack or choose a local installation.")
+        ttk.Label(panel,textvariable=status,wraplength=470).pack(anchor="w",pady=6)
+        folders = self.server_root / "garage-images"
+        pointer = folders / "preview-source.txt"
+        models = ttk.Combobox(panel,state="readonly",width=64)
+        wheels = ttk.Combobox(panel,state="readonly",width=64)
+        for label,field in [("Preview model",models),("Preview wheels",wheels)]:
+            ttk.Label(panel,text=label).pack(anchor="w",pady=(8,3))
+            field.pack(anchor="w")
+        state = {}
+        def load(path):
+            if not path:
+                return
+            try:
+                path = Path(path)
+                if path.is_file():
+                    cars, rims = garage3d.pack_catalog(path)
+                else:
+                    path = garage3d.car_directory(path)
+                    cars = garage3d.catalog(path)
+                    rims = sorted(p.stem for p in (path/"wheel").glob("SWH_*.mdl"))
+                keys = sorted(cars,key=lambda key:cars[key]["name"])
+                match = garage3d.match_car(cars,data)
+                models["values"] = [f"{cars[key]['name']}   /   {key}   /   visual {cars[key]['visual']}" for key in keys]
+                wheels["values"] = ["Stock"]+rims
+                wheels.current(0)
+                models.set("")
+                if match:
+                    models.current(keys.index(match))
+                state.update(path=path,cars=cars,keys=keys)
+                status.set(f"{len(keys)} models, {len(rims)} wheel sets. " +
+                           ("Matched saved car." if match else "No unique match. Choose a model manually."))
+                folders.mkdir(exist_ok=True)
+                pointer.write_text(str(path),encoding="utf8")
+            except Exception as exc:
+                status.set("Could not load preview source. "+str(exc))
+        ttk.Button(tools,text="Open pack...",command=lambda:load(filedialog.askopenfilename(parent=window,filetypes=[("Garage pack","*.wmgarage")]))).pack(side="left")
+        ttk.Button(tools,text="Game folder...",command=lambda:load(filedialog.askdirectory(parent=window))).pack(side="left",padx=8)
+        def launch():
+            if models.current() < 0 or not state:
+                status.set("Select a preview model first.")
+                return
+            stem = state["keys"][models.current()]
+            path, wheel, info = state["path"], wheels.get(), state["cars"][stem]
+            def work():
+                payload = (garage3d.pack_scene(path,stem,data,wheel) if path.is_file() else
+                           garage3d.assemble(path,stem,info,data,wheel))
+                return garage3d.serve(payload)
+            def display(url):
+                if not webbrowser.open(url,new=2):
+                    messagebox.showinfo("Open locally within 60 seconds",url,parent=self.root)
+                self._set_status("3D preview opened. Changes in the browser do not affect saves.")
+            self._run_task("Preparing local 3D preview...", work, display)
+        ttk.Button(panel,text="Open 3D preview in browser",command=launch).pack(fill="x",pady=(15,0))
+        if pointer.is_file():
+            try:
+                path = Path(pointer.read_text(encoding="utf8").strip())
+                if path.exists():
+                    load(path)
+            except OSError:
+                status.set("Reconnect your private preview pack.")
 
     def choose_car_image(self):
         preview = self.garage_large

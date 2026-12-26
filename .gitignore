@@ -16,3 +16,6 @@ client-setup/player-local.json
 server-terminal-setup/terminal-relay.status
 server-terminal-setup/*.bak
 garage-images/
+*.wmgarage
+*.wmgarage.partial
+*.partial

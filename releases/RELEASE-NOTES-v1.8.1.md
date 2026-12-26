@@ -14,6 +14,16 @@ Windows LAN setup for Japanese WMMT6 1.03.04. Use the two named ZIPs under **Ass
 - Wi-Fi session options and simultaneous multicast testing for up to four cabinets.
 - Player database editor with searchable pages, old and new values before saving, a live tuning dashboard, and local PNG support. The included car is an illustration.
 
+## Optional Garage Preview add-on
+
+**Bayshore-Garage-Preview-v1.8.1.zip** is a separate update to the database editor. The original server and player downloads are unchanged. Verify the add-on with its own `.zip.sha256` file.
+
+- Copy the contents of `SERVER` into the installed server package with the editor closed. In server menu **7**, select a car, expand its dashboard and choose **Game modes** for Story, Versus, Ghost and Time Attack.
+- For 3D, use `PLAYER/Export-Garage.bat` on the game PC with Python 3.10+ and Tkinter. Transfer your private `.wmgarage` file to your own server, then choose **3D model & parts → Open pack**. The server needs no game installation.
+- Preview geometry, compatible textures and wheel sets locally. Materials and part matching are approximate. No game assets are bundled. Keep private packs off GitHub.
+
+[Add-on guide](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/blob/main/database-editor/GARAGE.md) · [Current full README](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6#readme)
+
 ## Upgrading
 
 Back up saves and close the games before upgrading. Keep the configured server application, database, terminal settings and each player's own identity. The 1.8.0 server runtime remains compatible. Python 3.10+ with Tkinter is only needed for the database editor.

@@ -16,6 +16,24 @@ loader.exec_module(editor)
 
 
 class EditorTests(unittest.TestCase):
+    def test_saved_mode_summary(self):
+        self.assertEqual("2:49.123",editor.race_time("169123"))
+        stats = editor.mode_summary({"stPlayCount":"34","vsPlayCount":"8","rgWinCount":"7"})
+        self.assertEqual(("Plays","34"),stats[0][2][0])
+        self.assertEqual(("Races","8"),stats[1][2][0])
+        self.assertEqual(("Wins","7"),stats[2][2][1])
+        db = object.__new__(editor.BayshoreDatabase)
+        db.query = lambda sql: ([], [sql])
+        self.assertIn('WHERE "carId"=42',db.time_attack("42")[0])
+        with self.assertRaises(ValueError):
+            db.time_attack("missing")
+
+    def test_preview_model_selection(self):
+        import garage3d
+        cars = {"one": {"model":"1","visual":"2"}, "two":{"model":"1","visual":"3"}}
+        self.assertEqual("two",garage3d.match_car(cars,{"visualModel":"3","model":"1"}))
+        self.assertIsNone(garage3d.match_car(cars,{"model":"1"}))
+
     def test_player_search_pages(self):
         db = object.__new__(editor.BayshoreDatabase)
         db.query = lambda sql: sql

@@ -18,6 +18,10 @@ The editor reads `POSTGRES_URL` from the existing `.env` and uses the bundled Po
 
 Database loading, backups, and writes run in the background with a progress indicator. Saves check whether the edited fields have changed since loading and refuse stale changes so newer cabinet values are not overwritten.
 
+## Optional 3D viewer and game modes
+
+The [Garage Preview add-on](GARAGE.md) adds a local model viewer and a saved game-mode panel. The original release ZIP has the 2D dashboard described below. The optional 3D pack is generated on the player PC, so the server can run without a game installation.
+
 ## Live garage preview
 
 Click the preview to expand it. Both views follow the selected car and display unsaved

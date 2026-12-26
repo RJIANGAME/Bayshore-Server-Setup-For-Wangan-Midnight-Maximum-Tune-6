@@ -210,6 +210,21 @@ Search by player ID, access code, card ID or car name. Browse results in pages o
 
 **Table browser** supports sorting, exact and literal searches, page CSV export and guarded row edits. Tables without primary keys are view-only. **SQL console** starts read-only. Write mode requires explicit selection and confirmation. See the [database editor guide](database-editor/README.md).
 
+### Optional 3D models, parts and mode stats
+
+[Download Garage Preview for v1.8.1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-Garage-Preview-v1.8.1.zip) · [Verify the add-on](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-Garage-Preview-v1.8.1.zip.sha256) · [Detailed instructions](database-editor/GARAGE.md)
+
+This separate add-on extends **server option 7**. The original setup ZIPs still contain the standard menus and illustrated dashboard. **The server does not need a copy of the game.**
+
+1. **Server** — close the database editor. Back up `database-editor` and copy the contents of the add-on's `SERVER` folder beside `START-SERVER.bat`.
+2. **Player** — run `PLAYER\Export-Garage.bat` with Python 3.10+ and Tkinter. Select your own game installation and save the private `.wmgarage` pack. Transfer it to your server and keep it out of Git. Skip this step if you already have a pack.
+3. **Server** — open **7**, select a player and car, and click the dashboard. **Game modes** shows Story, Versus, Ghost and Time Attack data without a pack.
+4. Choose **3D model & parts → Open pack**. Confirm the car and wheel set, then open the browser preview. Drag to orbit, scroll to zoom and try different parts. Reopen from the editor to reload the car.
+
+![Example of saved game mode statistics using fictional records](docs/game-modes.png)
+
+The viewer uses local meshes and supported textures. It approximates lighting and part selection. Some vehicles and details may be unavailable. Changes in the 3D viewer are visual only. The public add-on includes no WMMT6 game files or player data.
+
 ## Backup, restore and merge
 
 | Goal | Tool | Effect |

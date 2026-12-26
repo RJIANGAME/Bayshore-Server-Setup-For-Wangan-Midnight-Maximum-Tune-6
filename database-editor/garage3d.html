@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Bayshore Garage • 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f1d;color:#f1f8ff;font:15px "Segoe UI",sans-serif;display:grid;grid-template-columns:1fr 310px;min-height:100vh}
+main{position:relative;min-height:480px;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#284462,#0a172a 64%,#08101e)}
+canvas{position:absolute;width:100%;height:100%;cursor:grab;touch-action:none;outline:none}canvas:active{cursor:grabbing}
+header,footer{position:absolute;left:5%;right:5%;pointer-events:none}header{top:5%}footer{bottom:4%;color:#a8bdd7;font-size:14px}
+h1{font-size:clamp(20px,2.4vw,38px);margin:8px 0;font-weight:650;letter-spacing:-1px}b{color:#67e1f9;letter-spacing:2px;font-size:12px}
+aside{border-left:1px solid #223149;padding:28px 22px;background:#0e192a}
+label{display:flex;justify-content:space-between;align-items:center;margin:12px 0}
+select,button,input{background:#182941;color:#fff;border:1px solid #33475e;border-radius:6px;padding:8px;width:54%;font:inherit}
+button{width:100%;cursor:pointer;font-weight:bold;color:#041726;background:#68e3fa;margin:10px 0}
+input[type=color]{height:36px;padding:3px}h2{font-size:20px;margin:0 0 22px}p,small{color:#afc2da;font-size:13px;line-height:1.6}
+#ids{border-top:1px solid #33475e;padding-top:15px;word-spacing:2px}#shadow{position:absolute;background:#01040b;filter:blur(17px);width:64%;height:8%;left:18%;top:65%;border-radius:50%}
+@media(max-width:850px){body{display:block}main{height:65vh;min-height:360px}aside{padding:18px 6%}}
+</style>
+<main><div id="shadow"></div><canvas tabindex="0" aria-label="Vehicle preview. Drag or use arrow keys to orbit."></canvas>
+<header><b>BAYSHORE &nbsp; / &nbsp; LOCAL GARAGE</b><h1></h1><small id="model"></small></header>
+<footer>Drag to rotate &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Double-click to reset</footer></main>
+<aside><h2>Parts preview</h2><div id="parts"></div><label>Paint<input type="color" id="paint" value="#489ddb"></label>
+<button id="reset">Reset view and parts</button>
+<p id="ids"></p><p>Local meshes with simplified materials. Part letters are estimates from saved IDs. Rims use the selected preview set. Changes here do not write to the game or database.</p></aside>
+<script>
+"use strict";
+const scene=/*SCENE*/;
+const $=s=>document.querySelector(s);
+$("h1").textContent=scene.name;
+$("#model").textContent=scene.code+"   /   Wheels: "+scene.wheel;
+$("#ids").textContent="Saved IDs   •   "+Object.entries(scene.saved).filter(([k,v])=>v!=="").map(([k,v])=>k+" "+v).join("  ·  ");
+const canvas=$("canvas"), gl=canvas.getContext("webgl2",{antialias:true,alpha:true});
+if(!gl){$("footer").textContent="WebGL 2 unavailable. Enable hardware acceleration or try another browser.";throw Error("WebGL 2 required")}
+const program=gl.createProgram();
+function shader(type,source){
+ const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)
+}
+shader(gl.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 n;
+layout(location=2) in vec2 st;
+out vec2 uv;
+uniform vec3 offset;
+uniform vec4 view;
+uniform vec2 scale;
+out vec3 normal;
+vec3 rotate(vec3 v){
+ vec3 a=vec3(view.x*v.x+view.y*v.z, v.y,-view.y*v.x+view.x*v.z);
+ return vec3(a.x,view.z*a.y-view.w*a.z,view.w*a.y+view.z*a.z);
+}
+void main(){
+ vec3 v=rotate(p+offset-vec3(0.,3.5,0.));
+ normal=rotate(n);uv=st;
+ gl_Position=vec4(v.xy*scale,-v.z/70.,1.-v.z/110.);
+}`);
+shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec3 normal;
+in vec2 uv;
+uniform sampler2D diffuse;
+uniform int style;
+uniform vec3 color;
+uniform float gloss;
+out vec4 pixel;
+void main(){
+ vec3 n=normalize(normal);if(n.z<0.)n=-n;
+ float l=max(0.,dot(n,normalize(vec3(-.55,.75,.55))));
+ float h=pow(max(0.,dot(n,normalize(vec3(-.38,.55,1.)))),32.);
+ float rim=pow(1.-abs(n.z),3.);
+ float strip=smoothstep(.90,.99,cos(12.*n.y+1.))*max(0.,n.y);
+ vec3 tex=texture(diffuse,uv).rgb;
+ vec3 base=style==8?tex:style==0?color*(.06+.94*tex):style==9?tex:color;
+ vec3 c=base*(.36+.34*n.y+.65*l)+gloss*(.38*h+.22*strip+rim*vec3(.33,.53,.72));
+ pixel=vec4(c,1.);
+}`);
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+const u=Object.fromEntries(["offset","view","scale","color","gloss","style"].map(k=>[k,gl.getUniformLocation(program,k)]));
+function buffer(kind,data){
+ const bytes=Uint8Array.from(atob(data),s=>s.charCodeAt(0));
+ gl.bindBuffer(kind,gl.createBuffer());gl.bufferData(kind,bytes,gl.STATIC_DRAW);return bytes.length
+}
+const ext=gl.getExtension("WEBGL_compressed_texture_s3tc");
+const neutral=gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D,neutral);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+const maps=scene.maps.map(entry=>{
+ if(!entry||!ext)return null;
+ const [w,h,raw]=entry,tex=gl.createTexture();
+ gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.compressedTexImage2D(gl.TEXTURE_2D,0,ext.COMPRESSED_RGB_S3TC_DXT1_EXT,w,h,0,Uint8Array.from(atob(raw),c=>c.charCodeAt(0)));
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ return tex
+});
+const groups={aero:"Aero",bonnet:"Bonnet",mirror:"Mirrors",rearspoiler:"Wing",trunk:"Trunk",rollbar:"Roll bar",muffler:"Exhaust"};
+const meshes=scene.parts.map(([key,k,v,i,spots])=>{
+ const vao=gl.createVertexArray(); gl.bindVertexArray(vao);buffer(gl.ARRAY_BUFFER,v);
+ for(let a=0;a<3;a++){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,a===2?2:3,gl.FLOAT,false,32,a*12)}
+ const count=buffer(gl.ELEMENT_ARRAY_BUFFER,i)/2;
+ return {key,k,vao,count,spots,group:key.split("_")[0]}
+});
+let yaw,pitch,zoom;
+const controls={};
+for(const [group,label] of Object.entries(groups)){
+ const names=Array.from(new Set(meshes.filter(m=>m.group===group).map(m=>m.key)));
+ if(!names.length)continue;
+ const field=document.createElement("label"),sel=document.createElement("select");
+ field.textContent=label;field.append(sel);$("#parts").append(field);
+ sel.add(new Option("Off",""));
+ for(const name of names)sel.add(new Option(name.slice(group.length+1).replaceAll("_"," / "),name));
+ const raw=Number(scene.saved[group==="rearspoiler"?"wing":group]||0);
+ const code=raw>0&&raw<14?String.fromCharCode(64+raw):"N";
+ const initial=names.find(n=>n===group+"_"+code)||names.find(n=>n.startsWith(group+"_"+code+"_"))||
+     (group==="rollbar"||group==="rearspoiler"?"":names[0]);
+ controls[group]={sel,initial};sel.onchange=draw
+}
+function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)}
+function draw(){
+ const ratio=Math.min(devicePixelRatio,2);
+ canvas.width=Math.round(canvas.clientWidth*ratio);canvas.height=Math.round(canvas.clientHeight*ratio);
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const aspect=canvas.width/canvas.height;
+ const s=zoom*Math.min(0.056,aspect*.036);
+ gl.uniform2f(u.scale,s/aspect,s);
+ gl.uniform4f(u.view,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch));
+ const paint=rgb($("#paint").value);
+ const kit=controls.aero?.sel.value.split("_")[1]||"N";
+ const map=maps[kit==="N"?0:kit.charCodeAt(0)-64]||maps[0];
+ gl.bindTexture(gl.TEXTURE_2D,map||neutral);
+ for(const m of meshes){
+   if(m.k>65535 && ["aero","bonnet","body"].includes(m.group))continue;
+   if(controls[m.group] && controls[m.group].sel.value!==m.key)continue;
+   let col=paint,g=1;
+   if(m.group==="glass"){col=[.065,.14,.2];g=.8}
+   if(m.group==="inner"||m.group==="tire"||m.group==="rollbar"){col=[.105,.12,.15];g=.12}
+   if(m.group==="light"||m.group==="rim"||m.group==="muffler"){col=[.73,.76,.82];g=.65}
+   if(m.key.includes("NC")||m.key.endsWith("_AC"))col=[.16,.18,.22];
+   const style=map&&["body","aero","trunk","bonnet","mirror","rearspoiler"].includes(m.group)?m.k:-1;
+   gl.uniform1i(u.style,style);gl.uniform3fv(u.color,col);gl.uniform1f(u.gloss,g);gl.bindVertexArray(m.vao);
+   for(const spot of m.spots){gl.uniform3fv(u.offset,spot);gl.drawElements(gl.TRIANGLE_STRIP,m.count,gl.UNSIGNED_SHORT,0)}
+ }
+}
+function reset(){
+ yaw=-.99;pitch=.20;zoom=1;
+ for(const {sel,initial} of Object.values(controls))sel.value=initial;
+ $("#paint").value=scene.colors[Number(scene.saved.defaultColor)]||scene.colors[0]||"#489ddb";draw()
+}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch=Math.max(-1.4,Math.min(1.4,pitch+e.movementY*.01));draw()}};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(3,Math.max(.5,zoom*Math.exp(-e.deltaY*.001)));draw()};
+canvas.onkeydown=e=>{if(e.key.startsWith("Arrow")){e.preventDefault();yaw+=e.key==="ArrowLeft"?-.12:e.key==="ArrowRight"?.12:0;pitch+=e.key==="ArrowUp"?.08:e.key==="ArrowDown"?-.08:0;draw()}};
+canvas.ondblclick=reset;$("#reset").onclick=reset;window.onresize=draw;$("#paint").oninput=draw;reset();
+</script></html>

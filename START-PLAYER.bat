@@ -13,9 +13,11 @@ echo  3  Check server relay reception
 echo  4  Test Wi-Fi versus with other players
 echo  5  Check ping to another player
 echo  6  Game settings in English
+echo  7  Export private 3D garage pack for the server
 echo  Q  Quit
-choice /c 123456Q /n /m "Select: "
-if errorlevel 7 exit /b
+choice /c 1234567Q /n /m "Select: "
+if errorlevel 8 exit /b
+if errorlevel 7 goto exportgarage
 if errorlevel 6 goto settings
 if errorlevel 5 goto pingtest
 if errorlevel 4 goto peers
@@ -38,4 +40,21 @@ pause
 goto menu
 :settings
 powershell.exe -Sta -NoProfile -ExecutionPolicy Bypass -File "scripts\GameSettings.ps1"
+goto menu
+:exportgarage
+echo Export for your own server only. Do not share game assets publicly.
+set "exportScript=scripts\garage3d.py"
+if not exist "%exportScript%" set "exportScript=..\database-editor\garage3d.py"
+py.exe -3 -c "import sys,tkinter; assert sys.version_info >= (3,10)" >nul 2>&1
+if not errorlevel 1 (
+  py.exe -3 "%exportScript%"
+  goto menu
+)
+python.exe -c "import sys,tkinter; assert sys.version_info >= (3,10)" >nul 2>&1
+if errorlevel 1 (
+  echo Optional export needs Python 3.10 or newer with Tkinter.
+  pause
+  goto menu
+)
+python.exe "%exportScript%"
 goto menu

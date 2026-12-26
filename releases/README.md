@@ -5,6 +5,7 @@ Use START-PLAYER.bat or START-SERVER.bat after extraction.
 - [Client setup ZIP](Bayshore-WMMT6-Client-Setup-v1.8.1.zip?raw=true)
 - [Complete server setup ZIP](Bayshore-WMMT6-Server-Setup-v1.8.1.zip?raw=true)
 - [SHA-256 checksums](SHA256SUMS-v1.8.1.txt)
+- [Optional Garage Preview ZIP](Bayshore-Garage-Preview-v1.8.1.zip?raw=true) and [checksum](Bayshore-Garage-Preview-v1.8.1.zip.sha256)
 - [Quick start](../QUICK-START.md)
 
 The bundled `server_wangan.key` is the existing public Bayshore compatibility
