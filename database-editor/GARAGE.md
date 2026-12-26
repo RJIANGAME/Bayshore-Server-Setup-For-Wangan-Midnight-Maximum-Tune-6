@@ -1,11 +1,11 @@
-# Optional Garage Preview for Bayshore v1.8.1
+# Optional Garage Preview for Bayshore v1.8.2
 
-This add-on extends the server database editor. The two standard v1.8.1 installation ZIPs remain unchanged. The server does not need the WMMT6 game.
+The viewer is included in the database editor. The server does not need the WMMT6 game.
 
 ## Server PC
 
-1. Close the database editor. Keep a copy of the existing database-editor folder.
-2. Copy the contents of the add-on's SERVER folder into the existing server package root beside START-SERVER.bat. Replace the supplied editor files only. Leave .env, server, .data and player backups in place.
+1. Extract the server setup ZIP. For an existing installation, follow the upgrade section in QUICK-START.md.
+2. Start Bayshore and wait for readiness.
 3. Run START-SERVER.bat and choose 7. Select a player and a car, then click the dashboard to expand it.
 4. Choose **Game modes** for saved Story, Versus and Ghost statistics and Time Attack records. These use the selected car in the existing Bayshore database, with no game assets required.
 5. For 3D, choose **3D model & parts → Open pack** and select a private .wmgarage file from your player PC. Keep it at a stable location. The editor remembers the path in garage-images/preview-source.txt. If the game is installed locally you can instead choose **Game folder**.
@@ -13,7 +13,7 @@ This add-on extends the server database editor. The two standard v1.8.1 installa
 
 ## Player PC
 
-Skip this step if you already have a private pack. Otherwise install Python 3.10+ with Tkinter and run PLAYER/Export-Garage.bat from the extracted add-on. Choose your own WMMT6 installation or its data/car folder, then a new .wmgarage file name. Allow time for the export. Check the reported car and wheel counts. Copy only your private pack to your own server. Keep it outside the public repository and do not publish it or share it with others.
+Skip this step if you already have a private pack. Otherwise install Python 3.10+ with Tkinter and choose 7 in START-PLAYER.bat from the player ZIP. Choose your own WMMT6 installation or its data/car folder, then a new .wmgarage file name. Allow time for the export. Check the reported car and wheel counts. Copy only your private pack to your own server. Keep it outside the public repository and do not publish it or share it with others.
 
 ## What the preview shows
 

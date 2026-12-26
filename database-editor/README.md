@@ -1,4 +1,4 @@
-# Bayshore Database Editor v1.8.1
+# Bayshore Database Editor v1.8.2
 
 A dependency-free Windows UI for browsing and carefully editing the local Bayshore PostgreSQL database.
 
@@ -20,7 +20,7 @@ Database loading, backups, and writes run in the background with a progress indi
 
 ## Optional 3D viewer and game modes
 
-The [Garage Preview add-on](GARAGE.md) adds a local model viewer and a saved game-mode panel. The original release ZIP has the 2D dashboard described below. The optional 3D pack is generated on the player PC, so the server can run without a game installation.
+The [Garage Preview](GARAGE.md) includes a local model viewer and saved game-mode statistics. The optional 3D pack is generated on the player PC, so the server can run without a game installation.
 
 ## Live garage preview
 

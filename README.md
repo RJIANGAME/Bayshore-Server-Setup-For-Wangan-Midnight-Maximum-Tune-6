@@ -2,14 +2,14 @@
 
 A Windows setup kit for one Bayshore server and up to four player PCs on a private LAN. This guide covers **Japanese WMMT6 1.03.04**. WMMT6R and 6RR require different files.
 
-## Download v1.8.1
+## Download v1.8.2
 
 | Where | Download | Open after extraction |
 | --- | --- | --- |
-| One server PC | [Server setup ZIP · r1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip) | `START-SERVER.bat` |
-| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Client-Setup-v1.8.1.zip) | `START-PLAYER.bat` |
+| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.2/Bayshore-WMMT6-Server-Setup-v1.8.2.zip) | `START-SERVER.bat` |
+| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.2/Bayshore-WMMT6-Client-Setup-v1.8.2.zip) | `START-PLAYER.bat` |
 
-[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.1) · [Player checksums](releases/SHA256SUMS-v1.8.1.txt) · [Server r1 checksums](releases/SHA256SUMS-Server-v1.8.1-r1.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
+[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.2) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.2.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
 
 Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives contain the setup project. The server ZIP also includes the Bayshore application source, and the player ZIP includes four verified runtime assets.
 
@@ -17,7 +17,7 @@ Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives
 
 ### Server setup stopped at npm ERESOLVE
 
-**New installation** — use [Server Setup v1.8.1-r1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip). It includes the corrected OpenTelemetry dependency. The original player ZIP works unchanged. [Server revision checksums](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/SHA256SUMS-Server-v1.8.1-r1.txt)
+**New installation** — v1.8.2 includes the OpenTelemetry fix. The repair below applies only to a failed original v1.8.1 installation.
 
 **Already saw PostgreSQL start, then `npm error code ERESOLVE` for `@opentelemetry/api`?** Resume in the same installation.
 
@@ -96,7 +96,7 @@ Neither ZIP includes the game, TeknoParrot or MaxiTerminal. Keep the original ga
 1. Download and extract each ZIP to a permanent writable folder, for example `C:\Bayshore` or `C:\WMMT6-Player`. Keep the files together.
 2. To verify a download, run the following from the download folder in PowerShell and compare the hash for each file with the corresponding player or server checksum file linked above.
    ```powershell
-   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.1.zip
+   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.2.zip
    ```
 3. Open the player menu on each cabinet and note its LAN IPv4 address. If multiple addresses appear, choose the adapter connected to the server LAN.
 
@@ -163,6 +163,7 @@ The game saves a zero-based number. Let setup change both values together. Keep 
 | 4 | Test direct multicast with the other cabinets |
 | 5 | Measure ping replies, loss and latency to another PC |
 | 6 | Edit common settings in English with the game closed |
+| 7 | Export a private 3D garage pack for the server |
 | Q | Exit the menu |
 
 ## Start, verify and stop
@@ -225,18 +226,15 @@ Search by player ID, access code, card ID or car name. Browse results in pages o
 
 ### Optional 3D models, parts and mode stats
 
-[Download Garage Preview for v1.8.1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-Garage-Preview-v1.8.1.zip) · [Verify the add-on](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-Garage-Preview-v1.8.1.zip.sha256) · [Detailed instructions](database-editor/GARAGE.md)
+The [garage tools](database-editor/GARAGE.md) are included in both v1.8.2 ZIPs. **The server does not need a copy of the game.**
 
-This separate add-on extends **server option 7**. The original setup ZIPs still contain the standard menus and illustrated dashboard. **The server does not need a copy of the game.**
-
-1. **Server** — close the database editor. Back up `database-editor` and copy the contents of the add-on's `SERVER` folder beside `START-SERVER.bat`.
-2. **Player** — run `PLAYER\Export-Garage.bat` with Python 3.10+ and Tkinter. Select your own game installation and save the private `.wmgarage` pack. Transfer it to your server and keep it out of Git. Skip this step if you already have a pack.
-3. **Server** — open **7**, select a player and car, and click the dashboard. **Game modes** shows Story, Versus, Ghost and Time Attack data without a pack.
-4. Choose **3D model & parts → Open pack**. Confirm the car and wheel set, then open the browser preview. Drag to orbit, scroll to zoom and try different parts. Reopen from the editor to reload the car.
+1. **Player** — choose **7** in `START-PLAYER.bat` with Python 3.10+ and Tkinter. Select your own game installation and save the private `.wmgarage` pack. Transfer it to your server and keep it out of Git. Skip this step if you already have a pack.
+2. **Server** — open **7**, select a player and car, and click the dashboard. **Game modes** shows Story, Versus, Ghost and Time Attack data without a pack.
+3. Choose **3D model & parts → Open pack**. Confirm the car and wheel set, then open the browser preview. Drag to orbit, scroll to zoom and try different parts. Reopen from the editor to reload the car.
 
 ![Example of saved game mode statistics using fictional records](docs/game-modes.png)
 
-The viewer uses local meshes and supported textures. It approximates lighting and part selection. Some vehicles and details may be unavailable. Changes in the 3D viewer are visual only. The public add-on includes no WMMT6 game files or player data.
+The viewer uses local meshes and supported textures. It approximates lighting and part selection. Some vehicles and details may be unavailable. Changes in the 3D viewer are visual only. The garage viewer includes no WMMT6 game files or player data.
 
 ## Backup, restore and merge
 
@@ -254,7 +252,7 @@ Merge requires matching migration sets. It imports new players, cars, associated
 
 1. Exit games, back up saves with server **6**, stop with **3**, and close the editor. Extract updates to a separate staging folder.
 2. **Server from 1.7.** Copy `START-SERVER.bat`, `Bayshore-Database-Editor.bat` and `database-editor`. Merge the new `server-terminal-setup` files into the existing folder. Preserve `server-terminal.json`, the server application, `.env`, `.data`, `.runtime` and backups. Run **4**, then **2**.
-3. **Server from 1.8.0.** The runtime can stay in place. Copy the server menu, database editor BAT and editor folder for the new garage.
+3. **Server from 1.8.0 or 1.8.1.** The runtime can stay in place. Copy the server menu, database editor BAT and editor folder for the new garage.
 4. **Players.** Merge the new `client-setup` and replace `START-PLAYER.bat` on each PC. Preserve that PC's identity, `player-local.json` and any custom `client-config.json`. From 1.7 or earlier, rerun player **1**. From 1.8.0, open **6** to check settings.
 5. Verify the card, cabinet IDs and network tests again. A fresh server in another folder does not automatically inherit your saves.
 
@@ -311,7 +309,7 @@ powershell.exe -NoProfile -File .\client-setup\tests\Test-Client-Setup.ps1
 powershell.exe -NoProfile -File .\client-setup\tests\Test-GameSettings.ps1
 py -3 .\database-editor\test_editor.py -v
 
-py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.1.zip --version 1.8.1-local
+py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.2.zip --version 1.8.2-local
 ```
 
 The builder verifies the four asset hashes, packages the two roles, checks the ZIPs and writes a checksum manifest under `releases`. Inspect the file lists before publishing. Test extracted packages on separate PCs, including card persistence and a complete versus race. The offline tests do not exercise a real LAN or live player saves.

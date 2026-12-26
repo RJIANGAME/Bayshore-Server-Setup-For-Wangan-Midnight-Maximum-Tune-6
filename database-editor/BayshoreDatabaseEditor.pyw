@@ -21,7 +21,7 @@ from urllib.parse import unquote, urlparse
 
 
 NULL_MARKER = "__BAYSHORE_DATABASE_EDITOR_NULL_7D3A9C__"
-EDITOR_VERSION = "1.8.1 + Garage Preview"
+EDITOR_VERSION = "1.8.2"
 PLAYER_PAGE = 100
 CAR_FIELDS = (
     ("name", "Car name"), ("title", "Title"),

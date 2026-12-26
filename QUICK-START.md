@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.1
+# Bayshore WMMT6 LAN setup | 1.8.2
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -10,7 +10,7 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 
 ### Server setup stopped at npm ERESOLVE
 
-**New installation** — use [Server Setup v1.8.1-r1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip). It includes the corrected OpenTelemetry dependency. The original player ZIP works unchanged. [Server revision checksums](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/SHA256SUMS-Server-v1.8.1-r1.txt)
+**New installation** — v1.8.2 includes the OpenTelemetry fix. The repair below applies only to a failed original v1.8.1 installation.
 
 **Already saw PostgreSQL start, then `npm error code ERESOLVE` for `@opentelemetry/api`?** Resume in the same installation.
 
@@ -21,7 +21,7 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 
 This repair targets the original v1.8.1 manifests. It pins the API to 1.9.0 so npm can enforce peer requirements normally. If your server is already working, no repair is required. Keep custom dependency changes separate.
 
-## Upgrading from 1.8.0
+## Upgrading from 1.8.0 or 1.8.1
 
 The server runtime can stay in place. For the new garage, close the editor and copy
 START-SERVER.bat, Bayshore-Database-Editor.bat and database-editor into the existing package root. Close the game and TeknoParrot.
@@ -99,3 +99,8 @@ beside TeknoParrot to compare without those requests.
 Server 6 backs up player data. For restore and merge see server-tools/README.md.
 Server 7 opens the player database and live garage with Python 3.10+ and Tkinter.
 Select a player and car. Click the preview to expand it or attach your own PNG. Keep database files private.
+
+For saved statistics, click the dashboard and choose Game modes.
+For 3D, use player option 7 with Python 3.10+ and Tkinter to export a private .wmgarage pack.
+Copy it to the server and choose 3D model & parts → Open pack in the expanded dashboard.
+The server needs no game installation. Keep the pack private.
