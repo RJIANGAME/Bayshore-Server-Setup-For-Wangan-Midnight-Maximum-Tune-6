@@ -45,7 +45,7 @@ WMMT6 cabinets cannot pass the terminal link checks with Bayshore alone. Install
 
 1. Run `Configure-Server-Terminal.bat` as administrator.
 2. Select the configured Bayshore root.
-3. Select your legally obtained `MaxiTerminal.exe`.
+3. Setup downloads and verifies MaxiTerminal if missing. Use server option 4 to resume after a failed download.
 4. Use `Start-Bayshore-And-Terminal.bat` for daily startup. It cleanly restarts PostgreSQL, Bayshore, MaxiTerminal, and the optional terminal unicast relay, then runs a recovery watchdog.
 
 The installer verifies the approved WMMT6 binary, copies it into `bin\MaxiTerminal`, generates its configuration from Bayshore's `serverIp` and `SERVICE_PORT`, and opens inbound UDP 50765. The public ZIP cannot include MaxiTerminal itself because no redistribution license is available.
@@ -192,7 +192,7 @@ Choose the address on the adapter that reaches your router. **Do not choose:**
 
 - Project Asakura OpenParrot fork
 - Project Asakura OpenBanapass
-- A WMMT6-compatible MaxiTerminal distribution
+- Internet access for automatic MaxiTerminal installation or an existing verified build
 
 > [!CAUTION]
 > Do not continue if the game screen says **WMMT6R** or **WMMT6RR**. Obtain the guide and components made for that exact release instead.

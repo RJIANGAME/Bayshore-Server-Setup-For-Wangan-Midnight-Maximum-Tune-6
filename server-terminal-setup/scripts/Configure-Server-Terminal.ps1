@@ -4,6 +4,7 @@ param(
     [string]$MaxiTerminalPath,
     [string[]]$TerminalRelayClientIp,
     [switch]$SkipFirewall,
+    [switch]$ConfigureLan,
     [switch]$NonInteractive
 )
 
@@ -57,22 +58,6 @@ if (Test-Path -LiteralPath (Join-Path $BayshoreRoot 'config.json') -PathType Lea
     throw "The selected folder is not a configured Bayshore server: $BayshoreRoot"
 }
 
-if (-not $MaxiTerminalPath) {
-    $installed = Join-Path $applicationRoot 'bin\MaxiTerminal\MaxiTerminal.exe'
-    if ((Test-Path -LiteralPath $installed -PathType Leaf) -and
-        (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -eq $expectedMaxiHash) {
-        $MaxiTerminalPath = $installed
-        Write-Host 'Reusing the verified MaxiTerminal installation.'
-    } elseif ($NonInteractive) { throw 'Supply -MaxiTerminalPath for the first installation.' }
-    else { $MaxiTerminalPath = Select-MaxiTerminal }
-}
-$MaxiTerminalPath = [IO.Path]::GetFullPath($MaxiTerminalPath)
-if ([IO.Path]::GetFileName($MaxiTerminalPath) -ine 'MaxiTerminal.exe') { throw 'The selected file must be named MaxiTerminal.exe.' }
-$actualHash = (Get-FileHash -LiteralPath $MaxiTerminalPath -Algorithm SHA256).Hash
-if ($actualHash -ne $expectedMaxiHash) {
-    throw "Unsupported MaxiTerminal.exe SHA-256: $actualHash. Expected the approved WMMT6 build $expectedMaxiHash."
-}
-
 $bayshoreConfigPath = Join-Path $applicationRoot 'config.json'
 $bayshoreConfig = Get-Content -LiteralPath $bayshoreConfigPath -Raw | ConvertFrom-Json
 $serverIp = [string]$bayshoreConfig.serverIp
@@ -81,6 +66,34 @@ if (-not [Net.IPAddress]::TryParse($serverIp, [ref]$parsedIp) -or
     $parsedIp.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or
     -not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $serverIp -ErrorAction SilentlyContinue)) {
     throw "Bayshore config.json serverIp is not assigned to this computer: $serverIp"
+}
+
+$installed = Join-Path $applicationRoot 'bin\MaxiTerminal\MaxiTerminal.exe'
+if (-not $MaxiTerminalPath) {
+    if (Test-Path -LiteralPath $installed -PathType Leaf) {
+        $MaxiTerminalPath = $installed
+        Write-Host 'Checking the existing MaxiTerminal installation.'
+    } else {
+        . (Join-Path $PSScriptRoot 'Install-MaxiTerminal.ps1')
+        try {
+            Install-MaxiTerminalDownload $installed
+            $MaxiTerminalPath = $installed
+        } catch {
+            if ($NonInteractive) { throw }
+            Write-Warning $_.Exception.Message
+            Write-Host 'Check internet access and retry with server option 4. Bayshore does not need rebuilding.'
+            if ((Read-Host 'Type FILE to browse for an existing MaxiTerminal.exe, or Enter to stop') -ne 'FILE') {
+                throw 'Terminal setup incomplete. Run server option 4 to resume.'
+            }
+            $MaxiTerminalPath = Select-MaxiTerminal
+        }
+    }
+}
+$MaxiTerminalPath = [IO.Path]::GetFullPath($MaxiTerminalPath)
+if ([IO.Path]::GetFileName($MaxiTerminalPath) -ine 'MaxiTerminal.exe') { throw 'The selected file must be named MaxiTerminal.exe.' }
+$actualHash = (Get-FileHash -LiteralPath $MaxiTerminalPath -Algorithm SHA256).Hash
+if ($actualHash -ne $expectedMaxiHash) {
+    throw "Unsupported MaxiTerminal.exe SHA-256: $actualHash. Move the unsupported file aside and retry option 4. Expected the approved WMMT6 build $expectedMaxiHash."
 }
 
 $servicePort = 9002
@@ -188,7 +201,10 @@ if (-not $SkipFirewall) {
     }
 }
 
-Write-Host 'Verified and installed the user-supplied MaxiTerminal.' -ForegroundColor Green
+if ($ConfigureLan -and -not $SkipFirewall) {
+    & (Join-Path $applicationRoot 'scripts\Configure-Firewall.ps1')
+}
+Write-Host 'MaxiTerminal installed and verified.' -ForegroundColor Green
 Write-Host "Server IP: $serverIp"
 Write-Host "Game service: https://${serverIp}:$servicePort"
 Write-Host "Terminal: $terminalExe"

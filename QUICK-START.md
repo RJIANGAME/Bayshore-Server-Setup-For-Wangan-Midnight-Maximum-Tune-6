@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.2
+# Bayshore WMMT6 LAN setup | 1.8.3
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -8,16 +8,23 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 | Server | START-SERVER.bat | 1 installs Bayshore and MaxiTerminal | 2 starts or restarts, 3 stops |
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
+### Stuck at the MaxiTerminal file picker in v1.8.2?
+
+1. Cancel the picker and exit the old setup. Keep your existing server folder.
+2. Download the [MaxiTerminal setup update](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.3/Bayshore-MaxiTerminal-Setup-v1.8.3.zip). Copy its `server-terminal-setup` folder beside your existing `START-SERVER.bat`. Merge folders and replace the three supplied files.
+3. Open `START-SERVER.bat` and choose **4**. Setup downloads MaxiTerminal, verifies it and completes the firewall and multicast configuration. Enter each **player PC's IPv4 address** separated by commas for Wi-Fi.
+4. Choose **2** to start services. Use **5** to check the relay. You can keep the existing client and database.
+
 ### Server setup stopped at npm ERESOLVE
 
-**New installation** — v1.8.2 includes the OpenTelemetry fix. The repair below applies only to a failed original v1.8.1 installation.
+**New installation** — v1.8.3 includes the OpenTelemetry fix. The repair below applies only to a failed original v1.8.1 installation.
 
 **Already saw PostgreSQL start, then `npm error code ERESOLVE` for `@opentelemetry/api`?** Resume in the same installation.
 
 1. Close the failed setup window. Download the [two-file npm repair](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-npm-Repair-v1.8.1-r1.zip).
 2. Extract it into the existing folder containing `START-SERVER.bat`. Merge the `server` folder and replace **only** `server\package.json` and `server\package-lock.json`. If Windows creates another folder, open it and copy those two files into the existing `server` folder.
 3. Keep `server\.env`, `server\.runtime`, `server\.data` and `server\config.json`. Do not delete or reinitialize PostgreSQL.
-4. Run `START-SERVER.bat` → **1** again with the same server IP. After the build succeeds, select MaxiTerminal and complete setup. Use **2** to start services.
+4. Run `START-SERVER.bat` → **1** again with the same server IP. After the build succeeds, complete terminal setup. Use **2** to start services.
 
 This repair targets the original v1.8.1 manifests. It pins the API to 1.9.0 so npm can enforce peer requirements normally. If your server is already working, no repair is required. Keep custom dependency changes separate.
 
@@ -47,7 +54,7 @@ Run player option 1 again. Never share identities across cabinets.
 1. Open the player menu on each PC and note the LAN IPv4 shown. Keep all PCs
    on the same private network. Use stable addresses, ideally DHCP reservations.
 2. On the server install Node.js LTS 22 or newer. Open the server menu, choose 1,
-   confirm the LAN IPv4, and select your own compatible MaxiTerminal.exe.
+   confirm the LAN IPv4 and wait for MaxiTerminal to download and verify.
    First installation downloads PostgreSQL and dependencies. Run only one terminal.
 3. For Wi-Fi, enter every player IPv4 separated by commas, for example
    192.168.1.21,192.168.1.22. Enter alone leaves a new relay off.

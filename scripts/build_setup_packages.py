@@ -128,6 +128,14 @@ def main():
         digest = write_zip(output_root / name, entries)
         records.append(f'{digest}  {name}')
         print(f'{name}: {(output_root / name).stat().st_size:,} bytes, {len(entries)} files')
+    if 'server-terminal-setup/scripts/Install-MaxiTerminal.ps1' in server:
+        update = {name: server[name] for name in (
+            'server-terminal-setup/Configure-Server-Terminal.bat',
+            'server-terminal-setup/scripts/Configure-Server-Terminal.ps1',
+            'server-terminal-setup/scripts/Install-MaxiTerminal.ps1',
+        )}
+        name = f'Bayshore-MaxiTerminal-Setup-v{args.version}.zip'
+        records.append(f'{write_zip(output_root / name, update)}  {name}')
     (output_root / f'SHA256SUMS-v{args.version}.txt').write_text('\n'.join(records) + '\n', encoding='ascii')
 
 

@@ -5,7 +5,7 @@ To change players, close the games, stop with 3, configure with 4 and start with
 For a standalone terminal folder use Configure-Server-Terminal.bat.
 
 Setup detects the adjacent server or server subfolder and reuses a verified installed
-MaxiTerminal.exe. Otherwise select your own copy. Type the player IPv4 addresses from
+MaxiTerminal.exe. If missing, setup downloads the Maxi6 archive from Pixeldrain and checks both SHA-256 hashes. Only MaxiTerminal.exe is extracted. If the mirror fails, retry with option 4 or type FILE to browse for a compatible copy. An unrecognized installed file must be moved aside manually. Type the player IPv4 addresses from
 START-PLAYER.bat separated by commas. Enter preserves the previous active list.
 NONE turns off unicast. Setup backs up the configuration before writing settings.
 

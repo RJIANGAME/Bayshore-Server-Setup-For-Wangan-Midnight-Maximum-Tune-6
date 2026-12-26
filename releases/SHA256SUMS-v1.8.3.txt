@@ -1,0 +1,3 @@
+9c7ddd95118d37f0e72f5c69430e4753bf6d328297c2813e32dcb23ada109448  Bayshore-WMMT6-Client-Setup-v1.8.3.zip
+f95aef1a8ed1936dad087595df16786400947b1069f64fb264c068c42b34aa1d  Bayshore-WMMT6-Server-Setup-v1.8.3.zip
+fb6f5d47a27a7774db25bfeafe7daa9f1da6845cc353e8499d230503dd4b8825  Bayshore-MaxiTerminal-Setup-v1.8.3.zip
