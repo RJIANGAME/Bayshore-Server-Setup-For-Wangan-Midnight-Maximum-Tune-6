@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.5
+# Bayshore WMMT6 LAN setup | 1.8.6
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -9,6 +9,10 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
 **Server PC** — extract the Server Setup ZIP to a permanent writable folder and double-click `START-SERVER.bat`. Approve Windows elevation if requested. Setup detects the LAN IP, installs missing components and starts services. Use the same file every day. The server needs internet during installation. Check `server-start.log` for the server IP or a startup error.
+
+**Upgrading from v1.8.5** — close games and stop the old stack before updating. If multiple copies were running or a server keeps coming back, restart Windows once and leave old launchers closed. Back up the installation you want to keep. Extract Server Setup over that folder and run only its `START-SERVER.bat`. Keep the matching `server\.env`, `server\.data`, `server\.runtime` and configuration. Existing clients need no update.
+
+If startup fails, check `server-start.log`. A busy TCP 9002 means another process may own the service. Check the reported PID and any auto-starting server or watchdog. For terminal errors see `server-terminal-setup\maxiterminal.err.log`. A bind error can indicate a UDP 50765 conflict. An unreachable network error points to the LAN adapter or multicast route.
 
 **If v1.8.4 stopped at Prisma P1000**, close setup. Keep your existing folder and back it up. Extract the full Server Setup ZIP into that folder so the new `START-SERVER.bat` replaces the old one. Keep `server\.env`, `server\.data`, `server\.runtime` and `server\config.json` together. Run `START-SERVER.bat` again. Your v1.8.4 players can stay as they are.
 

@@ -77,22 +77,8 @@ do {
 } while ((Get-Date) -lt $deadline)
 if ($LASTEXITCODE -ne 0) { throw "Bayshore did not become ready on TCP $servicePort." }
 
-$existing = Get-Process -Name 'MaxiTerminal' -ErrorAction SilentlyContinue |
-    Where-Object { try { [IO.Path]::GetFullPath($_.Path) -ieq $terminalExe } catch { $false } } |
-    Select-Object -First 1
-if (-not $existing) {
-    $existing = Start-Process -FilePath $terminalExe -WorkingDirectory (Split-Path $terminalExe -Parent) -WindowStyle Hidden -PassThru
-}
-$terminalDeadline = (Get-Date).AddSeconds(15)
-do {
-    if ($existing.HasExited) { throw "MaxiTerminal exited with code $($existing.ExitCode)." }
-    $udp = Get-NetUDPEndpoint -LocalPort 50765 -ErrorAction SilentlyContinue |
-        Where-Object OwningProcess -eq $existing.Id |
-        Select-Object -First 1
-    if ($udp) { break }
-    Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $terminalDeadline)
-if (-not $udp) { throw 'MaxiTerminal is running but did not bind UDP 50765.' }
+. (Join-Path $PSScriptRoot 'Terminal.Start.ps1')
+$existing = Start-CheckedTerminal $terminalExe $serverIp $setupRoot
 
 $relayEnabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled
 if ($relayEnabled) {

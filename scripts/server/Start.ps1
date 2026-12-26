@@ -15,19 +15,7 @@ New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 $null = Start-BayshorePostgres $root
 Assert-BayshoreLogin $root
 
-if (Test-Path -LiteralPath $pidFile) {
-    $existingPid = [int](Get-Content -LiteralPath $pidFile -Raw)
-    if (Get-Process -Id $existingPid -ErrorAction SilentlyContinue) {
-        & curl.exe --insecure --silent --fail --max-time 3 'https://127.0.0.1:9002/readyz' *> $null
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host "Bayshore is already running (PID $existingPid)."
-            exit 0
-        }
-    }
-}
-
-# Recover from a stale PID file after an interrupted or overlapping launcher.
-# Only adopt a listener after its Bayshore readiness endpoint succeeds.
+. (Join-Path $PSScriptRoot 'Process.ps1')
 $servicePort = 9002
 $servicePortLine = Get-Content -LiteralPath (Join-Path $root '.env') |
     Where-Object { $_ -match '^SERVICE_PORT=(\d+)$' } |
@@ -38,18 +26,23 @@ if ($servicePortLine -match '^SERVICE_PORT=(\d+)$') {
 $existingListener = Get-NetTCPConnection -LocalPort $servicePort -State Listen -ErrorAction SilentlyContinue |
     Select-Object -First 1
 if ($existingListener) {
-    & curl.exe --insecure --silent --fail --max-time 3 "https://127.0.0.1:$servicePort/readyz" *> $null
-    if ($LASTEXITCODE -eq 0) {
-        Set-Content -LiteralPath $pidFile -Value $existingListener.OwningProcess -Encoding ascii
-        Write-Host "Bayshore is already running (PID $($existingListener.OwningProcess)); repaired stale PID file."
-        exit 0
+    $owner = $existingListener.OwningProcess
+    $running = Get-LocalBayshoreProcess $root $owner
+    if (!$running) {
+        $name = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
+        throw "TCP $servicePort is already occupied by $name (PID $owner). Cannot verify this installation. Close other Bayshore launchers and their watchdogs or restart Windows, then run only this folder's START-SERVER.bat. The listener was left untouched."
     }
+    Set-Content -LiteralPath $pidFile -Value $running.Id -Encoding ascii
+    Write-Host "Reusing this folder's Bayshore process (PID $owner)."
+    return
 }
+$entry = [IO.Path]::GetFullPath((Join-Path $root 'dist\index.js'))
+if (!(Test-Path -LiteralPath $entry)) { throw 'Bayshore build missing. Run START-SERVER.bat.' }
 
 # WMMT6/Bayshore ships a legacy certificate that current Node/OpenSSL releases
 # reject at their default security level. Scope the compatibility setting to
 # this process only; never expose this legacy service directly to the internet.
-$process = Start-Process -FilePath (Get-Command node).Source -ArgumentList '--tls-cipher-list=DEFAULT@SECLEVEL=0', 'dist' -WorkingDirectory $root -RedirectStandardOutput (Join-Path $dataDir 'bayshore.out.log') -RedirectStandardError (Join-Path $dataDir 'bayshore.err.log') -WindowStyle Hidden -PassThru
+$process = Start-Process -FilePath (Get-Command node).Source -ArgumentList '--tls-cipher-list=DEFAULT@SECLEVEL=0', ('"' + $entry + '"') -WorkingDirectory $root -RedirectStandardOutput (Join-Path $dataDir 'bayshore.out.log') -RedirectStandardError (Join-Path $dataDir 'bayshore.err.log') -WindowStyle Hidden -PassThru
 Set-Content -LiteralPath $pidFile -Value $process.Id -Encoding ascii
 Start-Sleep -Seconds 2
 if ($process.HasExited) {

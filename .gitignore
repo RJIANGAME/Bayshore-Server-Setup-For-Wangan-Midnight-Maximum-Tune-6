@@ -21,3 +21,4 @@ garage-images/
 *.partial
 server-start.log
 server-terminal-setup/registered-players.status
+server-terminal-setup/maxiterminal.*.log

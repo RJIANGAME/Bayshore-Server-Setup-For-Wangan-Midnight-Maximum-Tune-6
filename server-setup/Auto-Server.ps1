@@ -8,6 +8,9 @@ try {
     Start-Transcript -LiteralPath (Join-Path $root 'server-start.log') -Force | Out-Null
     & (Join-Path $PSScriptRoot 'Configure-Server.ps1') -Automatic
     & (Join-Path $root 'server-terminal-setup\scripts\Start-Bayshore-And-Terminal.ps1') -Automatic
+} catch {
+    Write-Host "Startup failed: $($_.Exception.Message)" -ForegroundColor Red
+    throw
 } finally {
     $lock.ReleaseMutex()
     $lock.Dispose()

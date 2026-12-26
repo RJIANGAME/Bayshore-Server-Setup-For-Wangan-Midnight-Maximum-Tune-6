@@ -35,7 +35,10 @@ foreach ($file in 'terminal-relay.pid','terminal-relay.status') {
 
 Get-Process -Name 'MaxiTerminal' -ErrorAction SilentlyContinue |
     Where-Object { try { [IO.Path]::GetFullPath($_.Path) -ieq $terminalExe } catch { $false } } |
-    Stop-Process -Force -ErrorAction Stop
+    ForEach-Object {
+        $_.Kill()
+        if (!$_.WaitForExit(5000)) { throw 'Timed out stopping MaxiTerminal.' }
+    }
 
 $portableStop = Join-Path $applicationRoot 'scripts\Stop-PublishedServer.ps1'
 $sourceStop = Join-Path $applicationRoot 'scripts\Stop.ps1'

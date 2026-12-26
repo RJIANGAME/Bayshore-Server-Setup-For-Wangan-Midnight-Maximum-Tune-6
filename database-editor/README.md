@@ -1,4 +1,4 @@
-# Bayshore Database Editor v1.8.5
+# Bayshore Database Editor v1.8.6
 
 A dependency-free Windows UI for browsing and carefully editing the local Bayshore PostgreSQL database.
 
