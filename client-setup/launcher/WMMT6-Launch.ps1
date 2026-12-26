@@ -363,6 +363,9 @@ try {
         throw "Network mismatch: game $adapterIp, multicast $multicastIp, server route $serviceIp. Disconnect unused adapters or VPN and rerun Configure-Client.bat."
     }
 
+    $registered = Register-WmmtRelay ([uri]$serverUri).Host
+    Write-LaunchLog "Automatic relay registration: $registered (older servers use manual relay or multicast)."
+    $renew = [datetime]::UtcNow.AddSeconds(30)
     if ($config.WifiSession -ne $false) {
         $wifiSession = Start-WmmtWifiSession $adapterIp
         if ($wifiSession) { Write-LaunchLog "Wi-Fi requests (0=accepted): streaming=$($wifiSession.Streaming) pauseBackgroundScan=$($wifiSession.Scan)" }
@@ -403,6 +406,10 @@ try {
     }
     Write-LaunchLog 'Waiting for wmn6r.exe to exit.'
     while (-not $game.HasExited) {
+        if ([datetime]::UtcNow -ge $renew) {
+            $null = Register-WmmtRelay ([uri]$serverUri).Host
+            $renew = [datetime]::UtcNow.AddSeconds(30)
+        }
         if ($Borderless -and $borderlessState) {
             $liveWindow = $game.MainWindowHandle
             if ($liveWindow -ne [IntPtr]::Zero -and $liveWindow -ne $borderlessState.Window) {

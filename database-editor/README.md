@@ -1,10 +1,10 @@
-# Bayshore Database Editor v1.8.2
+# Bayshore Database Editor v1.8.4
 
 A dependency-free Windows UI for browsing and carefully editing the local Bayshore PostgreSQL database.
 
 ## Start
 
-Select **7** in `START-SERVER.bat` or double-click `Bayshore-Database-Editor.bat` in the Bayshore server folder.
+Select **7** in `SERVER-MENU.bat` or double-click `Bayshore-Database-Editor.bat` in the Bayshore server folder.
 
 The editor reads `POSTGRES_URL` from the existing `.env` and uses the bundled PostgreSQL tools. Python 3.10 or newer with Tkinter is required; no `pip install` is needed. It detects both an existing Bayshore root and the release package's nested `server` folder. If neither is configured, select your existing server folder when prompted.
 

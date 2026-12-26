@@ -113,13 +113,13 @@ if ($PSBoundParameters.ContainsKey('TerminalRelayClientIp')) {
 } else {
     $previousIps = @()
     if ($existingInstalledConfig.TerminalRelayEnabled) { $previousIps = @($existingInstalledConfig.TerminalRelayClientIps) }
-    $default = if ($previousIps.Count) { $previousIps -join ', ' } else { 'OFF - multicast only' }
-    Write-Host "Server: $serverIp. For Wi-Fi enter each PLAYER IPv4 from the player menu. Example: 192.168.1.21,192.168.1.22"
+    $default = if ($previousIps.Count) { $previousIps -join ', ' } else { if (!$existingInstalledConfig -or $existingInstalledConfig.AutoRelay) { 'AUTO' } else { 'OFF' } }
+    if (!$NonInteractive) { Write-Host "Server: $serverIp. Choose AUTO or enter player IPv4 addresses." }
     while ($true) {
-        $answer = if ($NonInteractive) { '' } else { (Read-Host "Player IPs [Enter keeps $default, NONE disables relay]").Trim() }
+        $answer = if ($NonInteractive) { '' } else { (Read-Host "Player IPs [Enter keeps $default, AUTO discovers, NONE disables relay]").Trim() }
         try {
             $relayClientIps = @()
-            if ($answer -ne 'NONE') {
+            if ($answer -notin 'NONE','AUTO') {
                 if ($answer) { $relayClientIps = @(Get-RelayTargets $answer $serverIp) }
                 else { $relayClientIps = @(Get-RelayTargets $previousIps $serverIp) }
                 if ($answer -and -not $relayClientIps.Count) { throw 'Enter player addresses or NONE.' }
@@ -128,6 +128,10 @@ if ($PSBoundParameters.ContainsKey('TerminalRelayClientIp')) {
         } catch { if ($NonInteractive) { throw }; Write-Warning $_.Exception.Message }
     }
 }
+
+$autoRelay = !$existingInstalledConfig -or [bool]$existingInstalledConfig.AutoRelay
+if ($PSBoundParameters.ContainsKey('TerminalRelayClientIp')) { $autoRelay = $false }
+elseif (!$NonInteractive -and $answer) { $autoRelay = $answer -eq 'AUTO' }
 
 $terminalRoot = Join-Path $applicationRoot 'bin\MaxiTerminal'
 $terminalExe = Join-Path $terminalRoot 'MaxiTerminal.exe'
@@ -161,6 +165,14 @@ $terminalConfig = [ordered]@{
     fullcourse_cost = 4
 }
 $terminalConfigPath = Join-Path $terminalRoot 'config.json'
+if ($NonInteractive -and (Test-Path -LiteralPath $terminalConfigPath -PathType Leaf)) {
+    $previousSettings = Get-Content -LiteralPath $terminalConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($property in $previousSettings.PSObject.Properties) {
+        if ($property.Name -notin 'adapter','adapter_ip','server_uri') {
+            $terminalConfig[$property.Name] = $property.Value
+        }
+    }
+}
 foreach ($existingPath in $terminalConfigPath, $installedConfigPath) {
     if (Test-Path -LiteralPath $existingPath -PathType Leaf) {
         Copy-Item -LiteralPath $existingPath -Destination "$existingPath.$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').bak"
@@ -180,7 +192,8 @@ $installedConfig = [ordered]@{
     IdleRestartMinutes = 60
     HealthCheckSeconds = 10
     HealthFailureThreshold = 3
-    TerminalRelayEnabled = $relayClientIps.Count -gt 0
+    AutoRelay = $autoRelay
+    TerminalRelayEnabled = $autoRelay -or $relayClientIps.Count -gt 0
     TerminalRelayClientIps = $relayClientIps
 }
 foreach ($key in 'WatchdogEnabled','IdleRestartEnabled','IdleRestartMinutes','HealthCheckSeconds','HealthFailureThreshold') {
@@ -195,7 +208,12 @@ if (-not $SkipFirewall) {
     # The PowerShell relay shares UDP 50765 but has a different process path.
     $relayRuleName = 'Bayshore WMMT6 Terminal Relay UDP 50765'
     Get-NetFirewallRule -DisplayName $relayRuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    if ($relayClientIps.Count -gt 0) {
+    $joinRule = 'Bayshore WMMT6 Player Registration TCP 50767'
+    Get-NetFirewallRule -DisplayName $joinRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    if ($autoRelay) {
+        New-NetFirewallRule -DisplayName $joinRule -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $serverIp -LocalPort 50767 -Program (Join-Path $PSHOME 'powershell.exe') -RemoteAddress LocalSubnet -Profile Any | Out-Null
+    }
+    if ($installedConfig.TerminalRelayEnabled) {
         New-NetFirewallRule -DisplayName $relayRuleName -Direction Inbound -Action Allow -Protocol UDP -LocalPort 50765 `
             -Program (Join-Path $PSHOME 'powershell.exe') -RemoteAddress LocalSubnet -Profile Any | Out-Null
     }
@@ -208,6 +226,7 @@ Write-Host 'MaxiTerminal installed and verified.' -ForegroundColor Green
 Write-Host "Server IP: $serverIp"
 Write-Host "Game service: https://${serverIp}:$servicePort"
 Write-Host "Terminal: $terminalExe"
-if ($relayClientIps.Count -gt 0) { Write-Host "Terminal unicast relay clients: $($relayClientIps -join ', ')" }
+if ($autoRelay) { Write-Host 'Automatic player registration enabled.' }
+elseif ($relayClientIps.Count -gt 0) { Write-Host "Terminal unicast relay clients: $($relayClientIps -join ', ')" }
 else { Write-Host 'Relay OFF. Players must receive native multicast.' }
-Write-Host 'Run Start-Bayshore-And-Terminal.bat for daily startup.'
+Write-Host 'Use START-SERVER.bat for daily startup.'

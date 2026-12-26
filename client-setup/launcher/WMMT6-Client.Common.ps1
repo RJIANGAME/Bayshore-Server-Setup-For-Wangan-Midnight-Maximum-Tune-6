@@ -120,3 +120,16 @@ function Stop-WmmtWifiSession($Session) {
         if ($Session.Streaming -eq 0) { [void][WmmtWireless]::Set($Session.Handle,$Session.Adapter,3,0) }
     } finally { [void][WmmtWireless]::WlanCloseHandle($Session.Handle,[IntPtr]::Zero) }
 }
+
+function Register-WmmtRelay([ipaddress]$Address) {
+    $peer = [Net.Sockets.TcpClient]::new()
+    try {
+        $task = $peer.ConnectAsync($Address,50767)
+        if (!$task.Wait(800)) { return $false }
+        $peer.ReceiveTimeout = 1500
+        $stream = $peer.GetStream()
+        $stream.Write([Text.Encoding]::ASCII.GetBytes('WMMT6LAN'),0,8)
+        return $stream.ReadByte() -eq 1
+    } catch { return $false }
+    finally { $peer.Dispose() }
+}

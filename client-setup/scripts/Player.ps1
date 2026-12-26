@@ -6,7 +6,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $path = Join-Path $root 'player-local.json'
 if (-not (Test-Path -LiteralPath $path)) {
     if ($Mode -ne 'Info') { throw 'Run player setup first.' }
-    Write-Host 'Before setup, give the server operator your LAN IPv4 address:'
+    Write-Host 'Player LAN IPv4 address:'
     Get-NetIPConfiguration | Where-Object { $_.NetAdapter.Status -eq 'Up' -and $_.IPv4DefaultGateway } |
         ForEach-Object { Write-Host "$($_.InterfaceAlias)  $($_.IPv4Address.IPAddress)" }
     return
@@ -47,6 +47,7 @@ try {
     if ($Mode -eq 'Relay') {
         # Bind only this address and do not join multicast. Test relay delivery.
         $socket.Client.Bind([Net.IPEndPoint]::new($local,$port))
+        $null = Register-WmmtRelay $server
         Write-Host "Waiting up to 12 seconds for unicast from $server..."
         $received = 0
         while ($clock.Elapsed.TotalSeconds -lt 12 -and $received -lt 3) {

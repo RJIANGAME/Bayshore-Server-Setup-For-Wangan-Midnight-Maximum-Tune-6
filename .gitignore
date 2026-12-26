@@ -19,3 +19,5 @@ garage-images/
 *.wmgarage
 *.wmgarage.partial
 *.partial
+server-start.log
+server-terminal-setup/registered-players.status

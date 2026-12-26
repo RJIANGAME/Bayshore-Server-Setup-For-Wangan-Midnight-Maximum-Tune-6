@@ -87,7 +87,7 @@ def main():
     parser.add_argument('--bayshore-root', type=Path, required=True)
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
-    parser.add_argument('--version', default='1.8.2-dev')
+    parser.add_argument('--version', default='1.8.5-dev')
     args = parser.parse_args()
     assets = {}
     with zipfile.ZipFile(args.asset_zip) as previous:
@@ -109,7 +109,7 @@ def main():
     server['database-editor/garage.png'] = (args.setup_root / 'database-editor/garage.png').read_bytes()
     for folder in ('server-terminal-setup', 'server-setup', 'server-tools', 'database-editor'):
         server.update(source_files(args.setup_root, folder))
-    for name in ('Configure-Server.bat', 'Backup-Player-Data.bat', 'Restore-Player-Data.bat', 'Merge-Player-Data.bat', 'Bayshore-Database-Editor.bat', 'QUICK-START.md'):
+    for name in ('SERVER-MENU.bat', 'Configure-Server.bat', 'Backup-Player-Data.bat', 'Restore-Player-Data.bat', 'Merge-Player-Data.bat', 'Bayshore-Database-Editor.bat', 'QUICK-START.md'):
         server[name] = (args.setup_root / name).read_bytes()
     for name in APP_FILES:
         server['server/' + name] = (args.bayshore_root / name).read_bytes()
@@ -128,14 +128,6 @@ def main():
         digest = write_zip(output_root / name, entries)
         records.append(f'{digest}  {name}')
         print(f'{name}: {(output_root / name).stat().st_size:,} bytes, {len(entries)} files')
-    if 'server-terminal-setup/scripts/Install-MaxiTerminal.ps1' in server:
-        update = {name: server[name] for name in (
-            'server-terminal-setup/Configure-Server-Terminal.bat',
-            'server-terminal-setup/scripts/Configure-Server-Terminal.ps1',
-            'server-terminal-setup/scripts/Install-MaxiTerminal.ps1',
-        )}
-        name = f'Bayshore-MaxiTerminal-Setup-v{args.version}.zip'
-        records.append(f'{write_zip(output_root / name, update)}  {name}')
     (output_root / f'SHA256SUMS-v{args.version}.txt').write_text('\n'.join(records) + '\n', encoding='ascii')
 
 

@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [switch]$Automatic,
     [switch]$Restart,
     [switch]$SkipWatchdog
 )
@@ -13,6 +14,8 @@ if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
 }
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 $applicationRoot = [IO.Path]::GetFullPath([string]$config.ApplicationRoot)
+$runtimeScript = Join-Path (Split-Path $setupRoot -Parent) 'server-setup\Runtime.ps1'
+if (Test-Path -LiteralPath $runtimeScript) { . $runtimeScript; Use-BayshoreNode $applicationRoot }
 $terminalExe = [IO.Path]::GetFullPath([string]$config.MaxiTerminalPath)
 $serverIp = [string]$config.ServerIp
 $servicePort = [int]$config.ServicePort
@@ -22,6 +25,7 @@ $servicePort = [int]$config.ServicePort
 $port80 = Get-NetTCPConnection -LocalPort 80 -ErrorAction SilentlyContinue |
     Where-Object { $_.State -eq 'Listen' -and $_.OwningProcess -eq 4 } |
     Select-Object -First 1
+if ($port80 -and $Automatic) { throw 'TCP port 80 is occupied by HTTP.sys. Free this port before starting Bayshore.' }
 if ($port80) {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -125,10 +129,10 @@ if (-not $udp) { throw 'MaxiTerminal is running but did not bind UDP 50765.' }
 $relayEnabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled
 if ($relayEnabled) {
     $relayClients = @(Get-RelayTargets $config.TerminalRelayClientIps $serverIp)
-    if (-not $relayClients.Count) { throw 'Configure the cabinet addresses first.' }
+    if (!$config.AutoRelay -and -not $relayClients.Count) { throw 'Configure the cabinet addresses first.' }
     $relay = Get-RelayProcess $setupRoot
     if (-not $relay) { $relay = Start-RelayWorker $setupRoot }
-    Write-Host "Waiting for MaxiTerminal to send to $($relayClients -join ', ')..."
+    Write-Host "Waiting for MaxiTerminal heartbeat..."
 } else { Write-Host 'Relay off. Using native multicast only. To add players run Configure-Server-Terminal.bat.' }
 
 if (-not $SkipWatchdog -and $config.WatchdogEnabled -ne $false) {
@@ -158,7 +162,7 @@ if ($relayEnabled) {
         }
         Start-Sleep -Milliseconds 300
     }
-    Write-Host 'Heartbeat sent. Use the player menu to verify receipt.'
+    Write-Host 'Terminal heartbeat detected. Use player option 3 to verify receipt.'
 }
 Write-Host 'PostgreSQL, Bayshore, and WMMT6 terminal are ready.' -ForegroundColor Green
 Write-Host "Server: https://${serverIp}:$servicePort"

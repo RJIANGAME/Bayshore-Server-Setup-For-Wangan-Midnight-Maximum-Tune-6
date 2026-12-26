@@ -33,3 +33,18 @@ if ($lines.Count -ne 6 -or $lines[0] -ne '127.0.0.1 alias # keep' -or $lines[1] 
 if (((Get-WmmtHostsLines $lines '192.168.1.2') -join '|') -ne ($lines -join '|')) { throw 'Hosts rerun changed output' }
 if ((Get-WmmtLocalIp '127.0.0.1') -ne '127.0.0.1') { throw 'Loopback route mismatch' }
 Write-Host 'Passed relay addresses, freshness, targets, hosts preservation and route selection.'
+
+. (Join-Path $PSScriptRoot '..\server-setup\Runtime.ps1')
+function Get-NetIPConfiguration {
+    foreach ($item in '192.168.10.1','192.168.20.1') {
+        [pscustomobject]@{
+            NetAdapter = @{Status='Up'}
+            IPv4Address = @{IPAddress=$item}
+            IPv4DefaultGateway = $item -eq '192.168.20.1'
+        }
+    }
+}
+if ((Get-BayshoreAddress '') -ne '192.168.20.1') { throw 'Expected LAN gateway preference' }
+if ((Get-BayshoreAddress '192.168.10.1') -ne '192.168.10.1') { throw 'Lost previous server address' }
+if ((Get-BayshoreAddress '192.168.99.1') -ne '192.168.20.1') { throw 'Kept stale server address' }
+Write-Host 'Passed automatic server IPv4 selection.'

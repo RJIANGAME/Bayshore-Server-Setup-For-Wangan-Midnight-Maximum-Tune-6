@@ -8,6 +8,11 @@ Write-Host "Server $($config.ServerIp)   Players: $($config.TerminalRelayClientI
 if (-not $config.TerminalRelayEnabled) { Write-Host 'Relay is off. Use option 4 to add players.'; return }
 $worker = Get-RelayProcess $root
 if (Test-RelayHeartbeat $root $worker $config) {
+    if ($config.AutoRelay) {
+        $active = Get-Content -LiteralPath (Join-Path $root 'registered-players.status') -Raw -ErrorAction SilentlyContinue
+        if (!$active) { Write-Host 'Terminal ready. Waiting for player launchers.'; return }
+        Write-Host "Registered players: $active"
+    }
     Write-Host 'Recent send to all configured players. Check reception on each player with option 3.' -ForegroundColor Green
 } else {
     Write-Warning 'No recent confirmed send. Check IPs, MaxiTerminal and firewall before starting games.'

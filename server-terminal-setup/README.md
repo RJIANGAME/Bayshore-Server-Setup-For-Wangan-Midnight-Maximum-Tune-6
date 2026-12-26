@@ -1,13 +1,8 @@
 # MaxiTerminal | server PC
 
-Use **START-SERVER.bat** in the installation folder. First installation uses option 1.
-To change players, close the games, stop with 3, configure with 4 and start with 2.
-For a standalone terminal folder use Configure-Server-Terminal.bat.
+Run **START-SERVER.bat** for automatic setup and startup. New servers accept registrations from matching player launchers on TCP 50767 within the local subnet. Use a trusted LAN. The relay sends heartbeats to the connecting address on UDP 50765.
 
-Setup detects the adjacent server or server subfolder and reuses a verified installed
-MaxiTerminal.exe. If missing, setup downloads the Maxi6 archive from Pixeldrain and checks both SHA-256 hashes. Only MaxiTerminal.exe is extracted. If the mirror fails, retry with option 4 or type FILE to browse for a compatible copy. An unrecognized installed file must be moved aside manually. Type the player IPv4 addresses from
-START-PLAYER.bat separated by commas. Enter preserves the previous active list.
-NONE turns off unicast. Setup backs up the configuration before writing settings.
+For manual changes open SERVER-MENU.bat, stop with 3, configure with 4 and start with 2. Choose AUTO, enter comma-separated player IPs, or use NONE for multicast only. Enter retains current settings. The installer verifies the MaxiTerminal archive and executable before use.
 
 ## Verify delivery
 

@@ -28,7 +28,7 @@ $idleMinutes = if ($null -ne $config.IdleRestartMinutes) { [Math]::Max(5, [int]$
 $checkSeconds = if ($null -ne $config.HealthCheckSeconds) { [Math]::Max(10, [int]$config.HealthCheckSeconds) } else { 10 }
 $failureThreshold = if ($null -ne $config.HealthFailureThreshold) { [Math]::Max(2, [int]$config.HealthFailureThreshold) } else { 3 }
 $enabled = if ($null -ne $config.WatchdogEnabled) { [bool]$config.WatchdogEnabled } else { $true }
-$relayEnabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled -and @($config.TerminalRelayClientIps).Count -gt 0
+$relayEnabled = $config.PSObject.Properties.Name -contains 'TerminalRelayEnabled' -and [bool]$config.TerminalRelayEnabled -and ($config.AutoRelay -or @($config.TerminalRelayClientIps).Count -gt 0)
 $relayFailures = 0
 $nextRetry = [datetime]::MinValue
 
@@ -98,7 +98,7 @@ try {
             try {
                 & (Join-Path $PSScriptRoot 'Stop-Bayshore-And-Terminal.ps1') -KeepWatchdog
                 Start-Sleep -Seconds 2
-                & (Join-Path $PSScriptRoot 'Start-Bayshore-And-Terminal.ps1') -SkipWatchdog
+                & (Join-Path $PSScriptRoot 'Start-Bayshore-And-Terminal.ps1') -SkipWatchdog -Automatic
                 Write-WatchdogLog 'Recovery completed successfully.'
                 $failureCount = 0
                 $lastClientActivity = Get-Date

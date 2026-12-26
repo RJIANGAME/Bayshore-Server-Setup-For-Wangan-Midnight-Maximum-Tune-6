@@ -1,70 +1,26 @@
-# Bayshore WMMT6 LAN setup | 1.8.3
+# Bayshore WMMT6 LAN setup | 1.8.4
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
 
 | PC | Open | First time | Daily |
 | --- | --- | --- | --- |
-| Server | START-SERVER.bat | 1 installs Bayshore and MaxiTerminal | 2 starts or restarts, 3 stops |
+| Server | START-SERVER.bat | Automatic installation and start | Open again to start |
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
-### Stuck at the MaxiTerminal file picker in v1.8.2?
+**Server PC** — extract the Server Setup ZIP to a permanent writable folder and double-click `START-SERVER.bat`. Approve Windows elevation if requested. Setup detects the LAN IP, installs missing components and starts services. Use the same file every day. The server needs internet during installation. Check `server-start.log` for the server IP or a startup error.
 
-1. Cancel the picker and exit the old setup. Keep your existing server folder.
-2. Download the [MaxiTerminal setup update](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.3/Bayshore-MaxiTerminal-Setup-v1.8.3.zip). Copy its `server-terminal-setup` folder beside your existing `START-SERVER.bat`. Merge folders and replace the three supplied files.
-3. Open `START-SERVER.bat` and choose **4**. Setup downloads MaxiTerminal, verifies it and completes the firewall and multicast configuration. Enter each **player PC's IPv4 address** separated by commas for Wi-Fi.
-4. Choose **2** to start services. Use **5** to check the relay. You can keep the existing client and database.
+**Interrupted v1.8.1 or v1.8.2 setup** — close the old installer, back up the folder and extract the full Server Setup ZIP into it, beside the old `START-SERVER.bat`. Allow replacement of package files. Keep the existing `server\.env`, `server\.data`, `server\.runtime` and `server\config.json`. Run `START-SERVER.bat`. Setup reuses a completed build when possible.
 
-### Server setup stopped at npm ERESOLVE
-
-**New installation** — v1.8.3 includes the OpenTelemetry fix. The repair below applies only to a failed original v1.8.1 installation.
-
-**Already saw PostgreSQL start, then `npm error code ERESOLVE` for `@opentelemetry/api`?** Resume in the same installation.
-
-1. Close the failed setup window. Download the [two-file npm repair](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-npm-Repair-v1.8.1-r1.zip).
-2. Extract it into the existing folder containing `START-SERVER.bat`. Merge the `server` folder and replace **only** `server\package.json` and `server\package-lock.json`. If Windows creates another folder, open it and copy those two files into the existing `server` folder.
-3. Keep `server\.env`, `server\.runtime`, `server\.data` and `server\config.json`. Do not delete or reinitialize PostgreSQL.
-4. Run `START-SERVER.bat` → **1** again with the same server IP. After the build succeeds, complete terminal setup. Use **2** to start services.
-
-This repair targets the original v1.8.1 manifests. It pins the API to 1.9.0 so npm can enforce peer requirements normally. If your server is already working, no repair is required. Keep custom dependency changes separate.
-
-## Upgrading from 1.8.0 or 1.8.1
-
-The server runtime can stay in place. For the new garage, close the editor and copy
-START-SERVER.bat, Bayshore-Database-Editor.bat and database-editor into the existing package root. Close the game and TeknoParrot.
-Replace START-PLAYER.bat and merge the new client-setup folder into the existing one.
-Keep your player-local.json, generated-client-identity.json and custom client-config.json.
-Choose 6 to edit settings. The existing 1.8.0 server works with this player package.
-
-## Upgrading from 1.7
-
-Close all games. Back up the server with Backup-Player-Data.bat, then stop the old stack.
-Copy START-SERVER.bat and merge the new server-terminal-setup folder into the existing
-installation. Keep server-terminal.json, server, .env, .runtime, .data and backups.
-Also copy database-editor and Bayshore-Database-Editor.bat for the garage preview.
-Run server option 4, then 2. Do not run first installation over existing saves.
-
-On each player PC keep its own client-setup\generated-client-identity.json.
-Copy START-PLAYER.bat and merge the new client-setup files into that PC's setup folder.
-Keep any customized client-config.json separately and reapply your changes.
-Run player option 1 again. Never share identities across cabinets.
+**Automatic relay** — use the matching Client Setup ZIP on each player PC. Run player option **1** once to install the updated launcher. It registers its address when you play. Existing manual server settings are preserved. For maintenance, use `SERVER-MENU.bat`.
 
 ## First installation
 
-1. Open the player menu on each PC and note the LAN IPv4 shown. Keep all PCs
-   on the same private network. Use stable addresses, ideally DHCP reservations.
-2. On the server install Node.js LTS 22 or newer. Open the server menu, choose 1,
-   confirm the LAN IPv4 and wait for MaxiTerminal to download and verify.
-   First installation downloads PostgreSQL and dependencies. Run only one terminal.
-3. For Wi-Fi, enter every player IPv4 separated by commas, for example
-   192.168.1.21,192.168.1.22. Enter alone leaves a new relay off.
-   Later, stop with 3 and edit this list with 4. Enter keeps the list, NONE clears it.
-4. Start with server option 2. Wait for readiness. With relay enabled, 5 shows
-   whether the server recently sent to all configured addresses.
-5. Close TeknoParrot and the game. On each player choose 1, enter the server IP,
+1. Start the server as above and wait for readiness. Keep all PCs on the same private LAN.
+2. Close TeknoParrot and the game. On each player choose 1, enter the server IP,
    choose a unique cabinet number from 1 to 4, and select wmn6r.exe and TeknoParrotUi.exe.
-   Confirm the player IP printed after setup matches the server list.
-6. Before launching, run the checks below. Choose player option 2 to play.
+   The updated launcher registers with the server automatically.
+3. Before launching, run the checks below. Choose player option 2 to play.
    Use player option 6 before launch to verify the cabinet and AMAuth match. Close games
    before stopping or restarting the server. Closing the menu leaves services running.
 
@@ -81,7 +37,7 @@ Use player 1 to change cabinet number. Keep credit costs consistent with MaxiTer
 | Symptom | Check | Next action |
 | --- | --- | --- |
 | Server cannot confirm sends | Server 5 | Check terminal-relay.log, server adapter and UDP 50765. Stop, configure with 4 and start again. |
-| Waiting for Wangan Terminal | Player 3 with game closed | Expect three unicast heartbeats in 12 seconds with relay enabled. Check this PC's address in the server list. Native multicast alone will not pass. |
+| Waiting for Wangan Terminal | Player 3 with game closed | Expect three unicast heartbeats in 12 seconds with relay enabled. Check TCP 50767 and UDP 50765 on the LAN. Native multicast alone will not pass. |
 | Race starts then returns to Story Mode | Player 4 on every PC together | Compare every screen. Each should see every other cabinet, with unique IDs, no missing packets and steady intervals. |
 | Game closes to Windows | WMMT6-Launch-Logs beside TeknoParrot | Review exit code, fault module and AMAuth status. Keep logs private. |
 

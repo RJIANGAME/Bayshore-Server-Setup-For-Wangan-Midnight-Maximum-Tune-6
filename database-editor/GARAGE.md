@@ -1,4 +1,4 @@
-# Optional Garage Preview for Bayshore v1.8.2
+# Optional Garage Preview for Bayshore v1.8.4
 
 The viewer is included in the database editor. The server does not need the WMMT6 game.
 
@@ -6,7 +6,7 @@ The viewer is included in the database editor. The server does not need the WMMT
 
 1. Extract the server setup ZIP. For an existing installation, follow the upgrade section in QUICK-START.md.
 2. Start Bayshore and wait for readiness.
-3. Run START-SERVER.bat and choose 7. Select a player and a car, then click the dashboard to expand it.
+3. Run SERVER-MENU.bat and choose 7. Select a player and a car, then click the dashboard to expand it.
 4. Choose **Game modes** for saved Story, Versus and Ghost statistics and Time Attack records. These use the selected car in the existing Bayshore database, with no game assets required.
 5. For 3D, choose **3D model & parts → Open pack** and select a private .wmgarage file from your player PC. Keep it at a stable location. The editor remembers the path in garage-images/preview-source.txt. If the game is installed locally you can instead choose **Game folder**.
 6. Confirm the model and wheels. If the database ID is ambiguous, select a model manually. Click **Open 3D preview in browser**. Drag or use arrow keys to rotate, scroll to zoom and double-click to reset the view and parts. Select different aero, bonnet, mirror, wing, trunk, roll bar or exhaust meshes where available.
