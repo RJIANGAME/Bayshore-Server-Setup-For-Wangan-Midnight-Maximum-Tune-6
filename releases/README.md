@@ -3,8 +3,9 @@
 Use START-PLAYER.bat or START-SERVER.bat after extraction.
 
 - [Client setup ZIP](Bayshore-WMMT6-Client-Setup-v1.8.1.zip?raw=true)
-- [Complete server setup ZIP](Bayshore-WMMT6-Server-Setup-v1.8.1.zip?raw=true)
-- [SHA-256 checksums](SHA256SUMS-v1.8.1.txt)
+- [Complete server setup ZIP · r1](Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip?raw=true)
+- [Two-file repair for npm ERESOLVE](Bayshore-WMMT6-Server-npm-Repair-v1.8.1-r1.zip?raw=true) and [r1 checksums](SHA256SUMS-Server-v1.8.1-r1.txt)
+- [Original ZIP checksums](SHA256SUMS-v1.8.1.txt)
 - [Optional Garage Preview ZIP](Bayshore-Garage-Preview-v1.8.1.zip?raw=true) and [checksum](Bayshore-Garage-Preview-v1.8.1.zip.sha256)
 - [Quick start](../QUICK-START.md)
 

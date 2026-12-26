@@ -6,14 +6,27 @@ A Windows setup kit for one Bayshore server and up to four player PCs on a priva
 
 | Where | Download | Open after extraction |
 | --- | --- | --- |
-| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1.zip) | `START-SERVER.bat` |
+| One server PC | [Server setup ZIP · r1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip) | `START-SERVER.bat` |
 | Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Client-Setup-v1.8.1.zip) | `START-PLAYER.bat` |
 
-[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.1) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.1.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
+[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.1) · [Player checksums](releases/SHA256SUMS-v1.8.1.txt) · [Server r1 checksums](releases/SHA256SUMS-Server-v1.8.1-r1.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
 
 Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives contain the setup project. The server ZIP also includes the Bayshore application source, and the player ZIP includes four verified runtime assets.
 
 **Already running a server?** Follow [Upgrade an existing installation](#upgrade-an-existing-installation) before extracting anything over it.
+
+### Server setup stopped at npm ERESOLVE
+
+**New installation** — use [Server Setup v1.8.1-r1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip). It includes the corrected OpenTelemetry dependency. The original player ZIP works unchanged. [Server revision checksums](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/SHA256SUMS-Server-v1.8.1-r1.txt)
+
+**Already saw PostgreSQL start, then `npm error code ERESOLVE` for `@opentelemetry/api`?** Resume in the same installation.
+
+1. Close the failed setup window. Download the [two-file npm repair](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-npm-Repair-v1.8.1-r1.zip).
+2. Extract it into the existing folder containing `START-SERVER.bat`. Merge the `server` folder and replace **only** `server\package.json` and `server\package-lock.json`. If Windows creates another folder, open it and copy those two files into the existing `server` folder.
+3. Keep `server\.env`, `server\.runtime`, `server\.data` and `server\config.json`. Do not delete or reinitialize PostgreSQL.
+4. Run `START-SERVER.bat` → **1** again with the same server IP. After the build succeeds, select MaxiTerminal and complete setup. Use **2** to start services.
+
+This repair targets the original v1.8.1 manifests. It pins the API to 1.9.0 so npm can enforce peer requirements normally. If your server is already working, no repair is required. Keep custom dependency changes separate.
 
 ## Guide
 
@@ -81,7 +94,7 @@ Keep this setup private. Do not forward these ports to the internet. The [packag
 Neither ZIP includes the game, TeknoParrot or MaxiTerminal. Keep the original game `AMCUS` folder, including `AMAuthd.exe`, `AMConfig.ini`, `iauthdll.dll` and `MuchaBin\muchacd.exe`. Configure controls in TeknoParrot and save the profile once, then close it.
 
 1. Download and extract each ZIP to a permanent writable folder, for example `C:\Bayshore` or `C:\WMMT6-Player`. Keep the files together.
-2. To verify a download, run the following from the download folder in PowerShell and compare the hash for each file with [SHA256SUMS](releases/SHA256SUMS-v1.8.1.txt).
+2. To verify a download, run the following from the download folder in PowerShell and compare the hash for each file with the corresponding player or server checksum file linked above.
    ```powershell
    Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.1.zip
    ```

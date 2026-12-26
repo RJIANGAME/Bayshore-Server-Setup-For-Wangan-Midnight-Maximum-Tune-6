@@ -8,6 +8,19 @@ Extract the ZIPs before opening the menus. Keep the folders together.
 | Server | START-SERVER.bat | 1 installs Bayshore and MaxiTerminal | 2 starts or restarts, 3 stops |
 | Player | START-PLAYER.bat | 1 sets up this cabinet | 2 plays |
 
+### Server setup stopped at npm ERESOLVE
+
+**New installation** — use [Server Setup v1.8.1-r1](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip). It includes the corrected OpenTelemetry dependency. The original player ZIP works unchanged. [Server revision checksums](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/SHA256SUMS-Server-v1.8.1-r1.txt)
+
+**Already saw PostgreSQL start, then `npm error code ERESOLVE` for `@opentelemetry/api`?** Resume in the same installation.
+
+1. Close the failed setup window. Download the [two-file npm repair](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.1/Bayshore-WMMT6-Server-npm-Repair-v1.8.1-r1.zip).
+2. Extract it into the existing folder containing `START-SERVER.bat`. Merge the `server` folder and replace **only** `server\package.json` and `server\package-lock.json`. If Windows creates another folder, open it and copy those two files into the existing `server` folder.
+3. Keep `server\.env`, `server\.runtime`, `server\.data` and `server\config.json`. Do not delete or reinitialize PostgreSQL.
+4. Run `START-SERVER.bat` → **1** again with the same server IP. After the build succeeds, select MaxiTerminal and complete setup. Use **2** to start services.
+
+This repair targets the original v1.8.1 manifests. It pins the API to 1.9.0 so npm can enforce peer requirements normally. If your server is already working, no repair is required. Keep custom dependency changes separate.
+
 ## Upgrading from 1.8.0
 
 The server runtime can stay in place. For the new garage, close the editor and copy

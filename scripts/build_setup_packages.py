@@ -1,6 +1,7 @@
 """Build setup ZIPs from explicit sources; never include a running server's saves/secrets."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import zipfile
 
@@ -16,6 +17,35 @@ APP_FILES = (
     'scripts/Setup.ps1', 'scripts/Start.ps1', 'scripts/Stop.ps1',
     'scripts/Configure-Firewall.ps1', 'scripts/HealthCheck.ps1', 'scripts/Start-MaxiTerminal.ps1',
 )
+
+
+def fix_server_dependencies(entries):
+    """Correct the 1.8.1 lockfile only. Keep newer upstream dependency trees intact."""
+    key = '@opentelemetry/api'
+    manifest = json.loads(entries['server/package.json'])
+    lock = json.loads(entries['server/package-lock.json'])
+    packages = lock['packages']
+    api = packages.get('node_modules/' + key, {})
+    if api.get('version') != '1.3.0':
+        return
+    if (manifest['dependencies'].get(key) != '^1.3.0' or
+            packages['']['dependencies'].get(key) != '^1.3.0' or
+            packages.get('node_modules/@opentelemetry/auto-instrumentations-node', {}).get('version') != '0.50.2'):
+        raise ValueError('Unrecognized OpenTelemetry 1.3.0 tree. Resolve peer dependencies before packaging.')
+    # 1.9.0 satisfies both >=1.7 and <1.10 peer requirements in this tree.
+    manifest['dependencies'][key] = packages['']['dependencies'][key] = '1.9.0'
+    api.update(version='1.9.0', resolved='https://registry.npmjs.org/@opentelemetry/api/-/api-1.9.0.tgz',
+               integrity='sha512-3giAOQvZiH5F9bMlMiv8+GSPMeqg0dbaeo58/0SlA9sxSqZhnUtxzX9/2FzyhS9sWQf5S0GJE0AKBrFqjpeYcg==')
+    for name in ('prisma', '@prisma/engines'):
+        entry = packages['node_modules/' + name]
+        if entry.get('version') == '4.16.0' and entry.get('dev'):
+            packages['node_modules/' + name] = {
+                ('devOptional' if k == 'dev' else k): v for k, v in entry.items()
+            }
+    for path, obj in [('server/package.json', manifest), ('server/package-lock.json', lock)]:
+        newline = '\r\n' if b'\r\n' in entries[path] else '\n'
+        text = json.dumps(obj, ensure_ascii=False, indent=2) + '\n'
+        entries[path] = text.replace('\n', newline).encode('utf-8')
 
 
 def source_files(root, folder):
@@ -83,6 +113,7 @@ def main():
         server[name] = (args.setup_root / name).read_bytes()
     for name in APP_FILES:
         server['server/' + name] = (args.bayshore_root / name).read_bytes()
+    fix_server_dependencies(server)
     for folder in ('src', 'prisma'):
         server.update({'server/' + name: data for name, data in source_files(args.bayshore_root, folder)})
     for name in ('server_wangan.crt', 'server_wangan.key'):

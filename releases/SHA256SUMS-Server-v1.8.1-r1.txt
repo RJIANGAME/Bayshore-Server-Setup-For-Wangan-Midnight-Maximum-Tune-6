@@ -1,0 +1,2 @@
+4ca1521d58a06306d7459882a6eb53f888df3102960d785f66dc4a3b2d0e99e0  Bayshore-WMMT6-Server-Setup-v1.8.1-r1.zip
+fbe379ea19d407e889ac5b1917e0d2f76453bac4dafd1f9557f252a396cb8d0d  Bayshore-WMMT6-Server-npm-Repair-v1.8.1-r1.zip
