@@ -120,6 +120,6 @@ if ($relayEnabled) {
 }
 Write-Host 'PostgreSQL, Bayshore, and WMMT6 terminal are ready.' -ForegroundColor Green
 Write-Host "Server: https://${serverIp}:$servicePort"
-Write-Host "Terminal PID: $($existing.Id), UDP 50765"
+Write-Host "Terminal PID: $($existing.Id), TCP and UDP 50765"
 if ($relayEnabled) { Write-Host "Terminal unicast relay PID: $($relay.Id); clients: $($relayClients -join ', ')" }
 if (-not $SkipWatchdog -and $config.WatchdogEnabled -ne $false) { Write-Host 'Recovery watchdog: running' }

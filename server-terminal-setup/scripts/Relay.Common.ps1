@@ -39,3 +39,10 @@ function Start-RelayWorker([string]$Root) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing relay script: $path" }
     Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$path`"" -WorkingDirectory $Root -WindowStyle Hidden -PassThru
 }
+
+function Test-TerminalTcp([int]$ProcessId, [string]$ServerIp) {
+    $listener = Get-NetTCPConnection -State Listen -LocalPort 50765 -ErrorAction SilentlyContinue |
+        Where-Object { $_.OwningProcess -eq $ProcessId -and $_.LocalAddress -in @($ServerIp,'0.0.0.0','::') } |
+        Select-Object -First 1
+    return [bool]$listener
+}

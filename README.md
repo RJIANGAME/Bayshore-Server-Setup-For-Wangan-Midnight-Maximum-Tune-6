@@ -2,14 +2,14 @@
 
 A Windows setup kit for one Bayshore server and up to four player PCs on a private LAN. This guide covers **Japanese WMMT6 1.03.04**. WMMT6R and 6RR require different files.
 
-## Download v1.8.6
+## Download v1.8.7
 
 | Where | Download | Open after extraction |
 | --- | --- | --- |
-| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.6/Bayshore-WMMT6-Server-Setup-v1.8.6.zip) | `START-SERVER.bat` |
-| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.6/Bayshore-WMMT6-Client-Setup-v1.8.6.zip) | `START-PLAYER.bat` |
+| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.7/Bayshore-WMMT6-Server-Setup-v1.8.7.zip) | `START-SERVER.bat` |
+| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.7/Bayshore-WMMT6-Client-Setup-v1.8.7.zip) | `START-PLAYER.bat` |
 
-[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.6) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.6.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
+[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.7) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.7.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
 
 Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives contain the setup project. The server ZIP also includes the Bayshore application source, and the player ZIP includes four verified runtime assets.
 
@@ -17,9 +17,11 @@ Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives
 
 **Server PC** — extract the Server Setup ZIP to a permanent writable folder and double-click `START-SERVER.bat`. Approve Windows elevation if requested. Setup detects the LAN IP, installs missing components and starts services. Use the same file every day. The server needs internet during installation. Check `server-start.log` for the server IP or a startup error.
 
-**Upgrading from v1.8.5** — close games and stop the old stack before updating. If multiple copies were running or a server keeps coming back, restart Windows once and leave old launchers closed. Back up the installation you want to keep. Extract Server Setup over that folder and run only its `START-SERVER.bat`. Keep the matching `server\.env`, `server\.data`, `server\.runtime` and configuration. Existing clients need no update.
+**E0525 with all four local checks green** — install the server update first. Close the games, stop the old stack with `SERVER-MENU.bat` → **3**, and back up the server folder. Extract the complete Server Setup ZIP over the same folder. Run `START-SERVER.bat` once and approve Windows elevation. This applies the missing TCP 50765 rule even on an existing setup. Keep your database, `.env`, runtime and player settings. The server update works with existing clients.
 
-If startup fails, check `server-start.log`. A busy TCP 9002 means another process may own the service. Check the reported PID and any auto-starting server or watchdog. For terminal errors see `server-terminal-setup\maxiterminal.err.log`. A bind error can indicate a UDP 50765 conflict. An unreachable network error points to the LAN adapter or multicast route.
+UDP 50765 carries terminal discovery. The game also opens a TCP connection to MaxiTerminal on port 50765. A green local check or a healthy Bayshore service on 9002 alone cannot confirm this connection. Server option **5** checks the local listener. Updated player option **3** tests TCP reachability and UDP reception. If TCP fails, check the server firewall and LAN isolation. Keep this port private to the LAN.
+
+If startup fails, check `server-start.log`. A busy TCP 9002 means another process may own the service. Check the reported PID and any auto-starting server or watchdog. For terminal errors see `server-terminal-setup\maxiterminal.err.log`. A bind error can indicate a TCP or UDP 50765 conflict. An unreachable network error points to the LAN adapter or multicast route.
 
 **If v1.8.4 stopped at Prisma P1000**, close setup. Keep your existing folder and back it up. Extract the full Server Setup ZIP into that folder so the new `START-SERVER.bat` replaces the old one. Keep `server\.env`, `server\.data`, `server\.runtime` and `server\config.json` together. Run `START-SERVER.bat` again. Your v1.8.4 players can stay as they are.
 
@@ -79,6 +81,7 @@ Use your own addresses. Reserve the addresses on the router if possible. Keep ev
 | TCP 9002 | Bayshore HTTPS game service and `/readyz` |
 | TCP 5432 or 15432–15463 | Local PostgreSQL, loopback only |
 | TCP 12345 | Local AMAuth to MUCHA |
+| TCP 50765 | Game connection to MaxiTerminal on the server LAN address |
 | UDP 50765 | Terminal and cabinet traffic, multicast group `225.0.0.1` and optional unicast relay |
 | UDP 50766 | Player multicast diagnostic only |
 
@@ -97,7 +100,7 @@ Neither ZIP includes the game, TeknoParrot or MaxiTerminal. Keep the original ga
 1. Download and extract each ZIP to a permanent writable folder, for example `C:\Bayshore` or `C:\WMMT6-Player`. Keep the files together.
 2. To verify a download, run the following from the download folder in PowerShell and compare the hash for each file with the corresponding player or server checksum file linked above.
    ```powershell
-   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.6.zip
+   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.7.zip
    ```
 3. Open the player menu on each cabinet and note its LAN IPv4 address. If multiple addresses appear, choose the adapter connected to the server LAN.
 
@@ -203,7 +206,7 @@ The editor reads `TP\setting.lua.gz`. If it cannot locate the installation, sele
 | Test | What counts as success | What it measures |
 | --- | --- | --- |
 | Server 5 | Recent successful sends to all listed IPs | Server activity, without a delivery acknowledgement |
-| Player 3 | Three matching heartbeats in 12 seconds | Unicast receipt on this player. Skip when using native multicast alone |
+| Player 3 | TCP 50765 connects and three matching heartbeats arrive in 12 seconds | Unicast receipt on this player. Skip when using native multicast alone |
 | Player 4 | Every screen sees every other cabinet, with distinct IDs and steady packets | 30 seconds of multicast on a separate test port |
 | Player 5 | Consistent round trips to a peer | ICMP reachability. Some PCs block ping |
 
@@ -230,7 +233,7 @@ Search by player ID, access code, card ID or car name. Browse results in pages o
 
 ### Optional 3D models, parts and mode stats
 
-The [garage tools](database-editor/GARAGE.md) are included in both v1.8.6 ZIPs. **The server does not need a copy of the game.**
+The [garage tools](database-editor/GARAGE.md) are included in both v1.8.7 ZIPs. **The server does not need a copy of the game.**
 
 1. **Player** — choose **7** in `START-PLAYER.bat` with Python 3.10+ and Tkinter. Select your own game installation and save the private `.wmgarage` pack. Transfer it to your server and keep it out of Git. Skip this step if you already have a pack.
 2. **Server** — open **7**, select a player and car, and click the dashboard. **Game modes** shows Story, Versus, Ghost and Time Attack data without a pack.
@@ -311,7 +314,7 @@ powershell.exe -NoProfile -File .\client-setup\tests\Test-Client-Setup.ps1
 powershell.exe -NoProfile -File .\client-setup\tests\Test-GameSettings.ps1
 py -3 .\database-editor\test_editor.py -v
 
-py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.6.zip --version 1.8.6-local
+py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.7.zip --version 1.8.7-local
 ```
 
 The builder verifies the four asset hashes, packages the two roles, checks the ZIPs and writes a checksum manifest under `releases`. Inspect the file lists before publishing. Test extracted packages on separate PCs, including card persistence and a complete versus race. The offline tests do not exercise a real LAN or live player saves.

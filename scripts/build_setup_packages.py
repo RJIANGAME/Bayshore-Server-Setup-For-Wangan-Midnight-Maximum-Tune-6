@@ -87,7 +87,7 @@ def main():
     parser.add_argument('--bayshore-root', type=Path, required=True)
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
-    parser.add_argument('--version', default='1.8.7-dev')
+    parser.add_argument('--version', default='1.8.8-dev')
     args = parser.parse_args()
     assets = {}
     with zipfile.ZipFile(args.asset_zip) as previous:

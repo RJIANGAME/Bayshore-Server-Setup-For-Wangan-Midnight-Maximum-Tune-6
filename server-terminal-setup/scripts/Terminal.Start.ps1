@@ -52,9 +52,11 @@ function Start-CheckedTerminal([string]$Exe,[string]$ServerIp,[string]$Root) {
             }
             $udp = Get-NetUDPEndpoint -LocalPort 50765 -ErrorAction SilentlyContinue |
                 Where-Object OwningProcess -eq $existing.Id | Select-Object -First 1
-            if ($udp -and $timer.Elapsed.TotalSeconds -ge 2 -and !$existing.HasExited) { return $existing }
+            $tcp = $udp -and (Test-TerminalTcp $existing.Id $ServerIp)
+            if ($tcp -and $timer.Elapsed.TotalSeconds -ge 2 -and !$existing.HasExited) { return $existing }
             Start-Sleep -Milliseconds 300
         } while ($timer.Elapsed.TotalSeconds -lt 15)
+        if ($existing -and $udp) { throw "MaxiTerminal UDP is active but TCP 50765 is missing on $ServerIp. Check online_mode=1 and competing listeners. See $errFile." }
         if ($existing) { throw "MaxiTerminal did not bind UDP 50765. See $errFile." }
     }
 }

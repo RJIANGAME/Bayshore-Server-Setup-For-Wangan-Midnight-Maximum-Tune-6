@@ -32,17 +32,20 @@ foreach ($port in 80, 10082, 9002) {
     }
 }
 $terminal = Get-Process -Name MaxiTerminal -ErrorAction SilentlyContinue | Select-Object -First 1
+$terminalTcp = $null
 $terminalUdp = $null
 if ($terminal) {
+    $terminalTcp = Get-NetTCPConnection -State Listen -LocalPort 50765 -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $terminal.Id -and $_.LocalAddress -in @($config.serverIp,'0.0.0.0','::') } | Select-Object -First 1
     $terminalUdp = Get-NetUDPEndpoint -LocalPort 50765 -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -eq $terminal.Id } | Select-Object -First 1
 }
 
 [ordered]@{
-    status = if ($dbOk -and $serviceOk -and -not ($ports.Values -contains $false)) { 'ready' } else { 'not_ready' }
+    status = if ($dbOk -and $serviceOk -and $terminalTcp -and $terminalUdp -and -not ($ports.Values -contains $false)) { 'ready' } else { 'not_ready' }
     lanIp = $config.serverIp
     database = $dbOk
     gameService = $serviceOk
     maxiTerminal = [bool]$terminal
+    terminalTcp50765 = [bool]$terminalTcp
     terminalUdp50765 = [bool]$terminalUdp
     listeners = $ports
 } | ConvertTo-Json -Depth 4

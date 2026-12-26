@@ -366,6 +366,11 @@ try {
     $registered = Register-WmmtRelay ([uri]$serverUri).Host
     Write-LaunchLog "Automatic relay registration: $registered (older servers use manual relay or multicast)."
     $renew = [datetime]::UtcNow.AddSeconds(30)
+    $terminalAddress = ([uri]$serverUri).Host
+    if (!(Test-WmmtTerminalTcp $terminalAddress) -and !(Test-WmmtTerminalTcp $terminalAddress)) {
+        throw "E0525: Bayshore is ready but MaxiTerminal TCP 50765 is unreachable at $terminalAddress. Run START-SERVER.bat from server v1.8.7 or newer. Check server option 5 and player option 3."
+    }
+    Write-LaunchLog "MaxiTerminal TCP 50765 reachable on $terminalAddress."
     if ($config.WifiSession -ne $false) {
         $wifiSession = Start-WmmtWifiSession $adapterIp
         if ($wifiSession) { Write-LaunchLog "Wi-Fi requests (0=accepted): streaming=$($wifiSession.Streaming) pauseBackgroundScan=$($wifiSession.Scan)" }

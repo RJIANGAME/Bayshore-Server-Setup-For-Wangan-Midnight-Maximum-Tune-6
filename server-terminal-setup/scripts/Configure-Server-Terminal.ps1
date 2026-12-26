@@ -205,6 +205,11 @@ if (-not $SkipFirewall) {
     $ruleName = 'Bayshore WMMT6 MaxiTerminal UDP 50765'
     Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol UDP -LocalPort 50765 -Program $terminalExe -RemoteAddress LocalSubnet -Profile Any | Out-Null
+    # The drive connects to the terminal over TCP after UDP discovery.
+    $tcpName = 'Bayshore WMMT6 MaxiTerminal TCP 50765'
+    Get-NetFirewallRule -DisplayName $tcpName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName $tcpName -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $serverIp -LocalPort 50765 -Program $terminalExe -RemoteAddress LocalSubnet -Profile Any | Out-Null
+    Write-Host "MaxiTerminal LAN firewall configured for TCP and UDP 50765 on $serverIp."
     # The PowerShell relay shares UDP 50765 but has a different process path.
     $relayRuleName = 'Bayshore WMMT6 Terminal Relay UDP 50765'
     Get-NetFirewallRule -DisplayName $relayRuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule

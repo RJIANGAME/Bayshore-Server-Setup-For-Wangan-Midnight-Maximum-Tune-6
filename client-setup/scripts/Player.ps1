@@ -47,6 +47,12 @@ try {
     if ($Mode -eq 'Relay') {
         # Bind only this address and do not join multicast. Test relay delivery.
         $socket.Client.Bind([Net.IPEndPoint]::new($local,$port))
+        if (Test-WmmtTerminalTcp $server) {
+            Write-Host "MaxiTerminal TCP 50765 reachable on $server."
+        } else {
+            $failed = $true
+            Write-Warning "E0525: TCP 50765 unreachable on $server. Run the updated START-SERVER.bat and check the server firewall. UDP may still pass."
+        }
         $null = Register-WmmtRelay $server
         Write-Host "Waiting up to 12 seconds for unicast from $server..."
         $received = 0

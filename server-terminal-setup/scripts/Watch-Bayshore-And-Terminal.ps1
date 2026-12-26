@@ -51,6 +51,7 @@ try {
             Get-NetUDPEndpoint -LocalPort 50765 -ErrorAction SilentlyContinue |
                 Where-Object OwningProcess -eq $terminal.Id | Select-Object -First 1
         }
+        $terminalTcp = $terminalUdp -and (Test-TerminalTcp $terminal.Id $config.ServerIp)
         if ($relayEnabled -and $terminalUdp) {
             $worker = Get-RelayProcess $setupRoot
             if (Test-RelayHeartbeat $setupRoot $worker $config) { $relayFailures = 0 }
@@ -87,7 +88,7 @@ try {
             }
         }
 
-        if ($serviceOk -and $databaseOk -and $terminal -and $terminalUdp) { $failureCount = 0 } else { $failureCount++ }
+        if ($serviceOk -and $databaseOk -and $terminal -and $terminalUdp -and $terminalTcp) { $failureCount = 0 } else { $failureCount++ }
 
         $clientConnection = Get-NetTCPConnection -LocalPort 80, 10082, $servicePort -ErrorAction SilentlyContinue |
             Where-Object {

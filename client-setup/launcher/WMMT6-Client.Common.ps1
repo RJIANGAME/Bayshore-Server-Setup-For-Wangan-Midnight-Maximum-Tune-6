@@ -133,3 +133,12 @@ function Register-WmmtRelay([ipaddress]$Address) {
     } catch { return $false }
     finally { $peer.Dispose() }
 }
+
+function Test-WmmtTerminalTcp([ipaddress]$Address, [int]$TimeoutMs = 2500) {
+    $peer = [Net.Sockets.TcpClient]::new()
+    try {
+        $task = $peer.ConnectAsync($Address,50765)
+        return ($task.Wait($TimeoutMs) -and $peer.Connected)
+    } catch { return $false }
+    finally { $peer.Dispose() }
+}

@@ -9,7 +9,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\Player.ps1" -Mo
 echo.
 echo  1  Set up or change this cabinet
 echo  2  Play WMMT6
-echo  3  Check server relay reception
+echo  3  Check MaxiTerminal TCP and UDP relay
 echo  4  Test Wi-Fi versus with other players
 echo  5  Check ping to another player
 echo  6  Game settings in English

@@ -5,6 +5,12 @@ $file = Join-Path $root 'server-terminal.json'
 if (-not (Test-Path -LiteralPath $file)) { throw 'Run first installation or configure MaxiTerminal.' }
 $config = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
 Write-Host "Server $($config.ServerIp)   Players: $($config.TerminalRelayClientIps -join ', ')"
+$terminal = Get-Process -Name MaxiTerminal -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $config.MaxiTerminalPath } | Select-Object -First 1
+if (!$terminal -or !(Test-TerminalTcp $terminal.Id $config.ServerIp)) {
+    Write-Warning 'E0525 risk: MaxiTerminal is not listening on TCP 50765. Check the terminal error log.'
+    exit 1
+}
+Write-Host 'MaxiTerminal TCP 50765 is listening. Use player 3 to verify access from the LAN.'
 if (-not $config.TerminalRelayEnabled) { Write-Host 'Relay is off. Use option 4 to add players.'; return }
 $worker = Get-RelayProcess $root
 if (Test-RelayHeartbeat $root $worker $config) {

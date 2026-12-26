@@ -48,7 +48,7 @@ WMMT6 cabinets cannot pass the terminal link checks with Bayshore alone. Install
 3. Setup downloads and verifies MaxiTerminal if missing. Use server option 4 to resume after a failed download.
 4. Use `Start-Bayshore-And-Terminal.bat` for daily startup. It cleanly restarts PostgreSQL, Bayshore, MaxiTerminal, and the optional terminal unicast relay, then runs a recovery watchdog.
 
-The installer verifies the approved WMMT6 binary, copies it into `bin\MaxiTerminal`, generates its configuration from Bayshore's `serverIp` and `SERVICE_PORT`, and opens inbound UDP 50765. The public ZIP cannot include MaxiTerminal itself because no redistribution license is available.
+The installer verifies the approved WMMT6 binary, copies it into `bin\MaxiTerminal`, generates its configuration from Bayshore's `serverIp` and `SERVICE_PORT`, and opens inbound TCP and UDP 50765 for the local subnet. The public ZIP cannot include MaxiTerminal itself because no redistribution license is available.
 
 The watchdog checks the complete stack every 10 seconds and restarts it after three consecutive health failures. Idle restarts are disabled by default. If only the relay stops forwarding, the watchdog restarts that worker separately. For routers that intermittently drop MaxiTerminal multicast, configure `TerminalRelayClientIps` to copy validated terminal heartbeats to cabinets as unicast. `Stop-Bayshore-And-Terminal.bat` stops PostgreSQL as well as Bayshore, MaxiTerminal, the relay, and the watchdog. See [`server-terminal-setup/README.md`](server-terminal-setup/README.md) for settings and logs.
 
@@ -220,6 +220,7 @@ AMAuth/MUCHA  ←────  WMMT6 drive cabinet via OpenParrot/OpenBanapass
 | TCP | `9002` | WMMT6 HTTPS game service and health endpoint |
 | TCP | `5432` or `15432–15463` | PostgreSQL — keep on loopback only |
 | TCP | `12345` | Local AMAuth-to-MUCHA connection |
+| TCP | `50765` | Drive connection to MaxiTerminal on the server |
 | UDP | `50765` | WMMT6 cabinet/terminal multicast traffic |
 
 **Multicast group:** `225.0.0.1`
@@ -769,6 +770,8 @@ Identify a PID before stopping it. Never kill a process solely because its PID r
 - Do not substitute a WMMT6R/6RR MaxiTerminal package.
 
 ### B. Game server says offline
+
+Check TCP 50765 with player option 3. E0525 can occur even when the UDP terminal check passes.
 
 - Run HealthCheck.ps1.
 - Check TCP <ALLNET_PORT>, <MUCHA_PORT>, and <SERVICE_PORT> listeners.

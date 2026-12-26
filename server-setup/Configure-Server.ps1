@@ -50,7 +50,7 @@ $ready = $Automatic -and $previous -eq $ServerIp
 foreach ($item in '.env','.data\postgres\PG_VERSION','.runtime\pgsql\bin\pg_ctl.exe','dist\index.js','node_modules\.prisma\client\index.js') {
     if (!(Test-Path -LiteralPath (Join-Path $BayshoreRoot $item) -PathType Leaf)) { $ready = $false }
 }
-$marker = Join-Path $BayshoreRoot '.runtime\setup-1.8.4.txt'
+$marker = Join-Path $BayshoreRoot '.runtime\setup-1.8.7.txt'
 $terminalFile = Join-Path $packageRoot 'server-terminal-setup\server-terminal.json'
 if ($ready -and (Test-Path -LiteralPath $marker) -and ([IO.File]::ReadAllText($marker) -eq $ServerIp) -and (Test-Path -LiteralPath $terminalFile)) {
     $saved = Get-Content -LiteralPath $terminalFile -Raw | ConvertFrom-Json
