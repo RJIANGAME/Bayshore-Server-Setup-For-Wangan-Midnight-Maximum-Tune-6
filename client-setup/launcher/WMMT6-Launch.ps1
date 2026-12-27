@@ -31,6 +31,31 @@ $serverUri = [string]$config.ServerUri
 $profileFile = [IO.Path]::GetFileName([string]$config.ProfileFile)
 $teknoParrotExe = Join-Path $PSScriptRoot 'TeknoParrotUi.exe'
 $profilePath = Join-Path $PSScriptRoot "UserProfiles\$profileFile"
+$uiRoot = $PSScriptRoot
+$compatRoot = Join-Path $PSScriptRoot 'Bayshore-LAN-Runtime'
+if ($profileFile -eq 'WMMT6-BayshoreLAN.xml' -and (Test-Path -LiteralPath "$compatRoot\use-backup.flag")) {
+    $uiRoot = $compatRoot
+    $teknoParrotExe = Join-Path $uiRoot 'TeknoParrotUi.exe'
+    foreach ($file in 'TeknoParrotUi.exe','TeknoParrotUi.dll','hostfxr.dll') {
+        if ((Get-FileHash -LiteralPath "$uiRoot\$file").Hash -ne (Get-FileHash -LiteralPath "$PSScriptRoot\$file").Hash) {
+            throw 'The isolated UI no longer matches TeknoParrot. Rename use-backup.flag before launching.'
+        }
+    }
+    $core = Join-Path $uiRoot 'cores\OpenParrotx64'
+    $expected = @{
+        'OpenParrot64.dll' = 'C4B65EF1F0213C82EB573B3DB8192225AA94F3BDE0182304A4E1F4C0EDC29F35'
+        'OpenParrotLoader64.exe' = 'AA5EC56C97783246F91787BE9BA33251CCEF8D730B16094C6B8D4D3B8F800E52'
+        'bngrw.dll' = 'D3D5DF6EA60B0329CACE715CF6C5146A4751A0B095A33C3F604CE867C5E16467'
+        'iDmacDrv64.dll' = '6D119F831F6F8CA248AA3B76D9B83DE22E52A615095308699BCE83A377114F62'
+    }
+    foreach ($file in $expected.Keys) {
+        if ((Get-FileHash -LiteralPath "$core\$file").Hash -ne $expected[$file]) {
+            throw "Isolated OpenParrot file changed: $file. Check your backup."
+        }
+    }
+    $openParrot = Join-Path $core 'OpenParrot64.dll'
+    $config.OpenParrotSha256 = $expected['OpenParrot64.dll']
+}
 
 foreach ($required in $gameExe, $authExe, $muchaExe, $openParrot, $teknoParrotExe, $profilePath) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required launch file is missing: $required" }
@@ -48,8 +73,8 @@ $windowed = Get-ProfileValue 'Windowed'
 if ($whiteScreenFix -ne '1') {
     throw "WhiteScreenFix must be 1 to prevent flashing (current value: '$whiteScreenFix'). Run Configure-Client.bat again."
 }
-if ($windowed -ne '0') {
-    throw "Windowed must be 0 to avoid the unstable window hook (current value: '$windowed'). Run Configure-Client.bat again."
+if ($windowed -notin '0','1') {
+    throw 'Invalid Windowed setting. Run Configure-Client.bat again.'
 }
 if ((Get-FileHash -LiteralPath $openParrot -Algorithm SHA256).Hash -ne [string]$config.OpenParrotSha256) {
     throw 'OpenParrot64.dll changed after client configuration. Run Configure-Client.bat again before launching.'
@@ -77,6 +102,27 @@ using System.Runtime.InteropServices;
 
 public static class WmmtBorderlessNative
 {
+    [ComImport, Guid("602d4995-b13a-429b-a66e-1935e44f4317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList2 {
+        void HrInit();
+        void AddTab(IntPtr window);
+        void DeleteTab(IntPtr window);
+        void ActivateTab(IntPtr window);
+        void SetActiveAlt(IntPtr window);
+        void MarkFullscreenWindow(IntPtr window, [MarshalAs(UnmanagedType.Bool)] bool active);
+    }
+    public static bool MarkFullscreen(IntPtr window, bool active) {
+        object shell = null;
+        try {
+            shell = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11D0-958A-006097C9A090")));
+            var taskbar = (ITaskbarList2)shell;
+            taskbar.HrInit();
+            taskbar.MarkFullscreenWindow(window,active);
+            return true;
+        } catch(COMException) { return false; }
+          catch(InvalidCastException) { return false; }
+        finally { if(shell!=null) Marshal.ReleaseComObject(shell); }
+    }
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left, Top, Right, Bottom; }
 
@@ -119,11 +165,22 @@ public static class WmmtBorderlessNative
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool ShowWindow(IntPtr hWnd, int command);
+    public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    public static RECT Fit(RECT screen, double aspect) {
+        int w=screen.Right-screen.Left, h=screen.Bottom-screen.Top;
+        int width=Math.Min(w,(int)Math.Round(h*aspect));
+        int height=Math.Min(h,(int)Math.Round(w/aspect));
+        int left=screen.Left+(w-width)/2, top=screen.Top+(h-height)/2;
+        return new RECT {Left=left,Top=top,Right=left+width,Bottom=top+height};
+    }
 }
 '@
     }
-    [void][WmmtBorderlessNative]::SetProcessDPIAware()
+    try { [void][WmmtBorderlessNative]::SetThreadDpiAwarenessContext([IntPtr](-4)) }
+    catch { [void][WmmtBorderlessNative]::SetProcessDPIAware() }
 }
 
 $borderlessState = $null
@@ -139,100 +196,104 @@ function Start-BorderlessSession([Diagnostics.Process]$GameProcess) {
     } while ((Get-Date) -lt $windowDeadline)
     if ($window -eq [IntPtr]::Zero) { throw 'WMMT6 did not create a usable window within one minute.' }
 
-    $monitor = [WmmtBorderlessNative]::MonitorFromWindow($window, 2)
-    $monitorInfo = New-Object WmmtBorderlessNative+MONITORINFO
-    $monitorInfo.cbSize = [Runtime.InteropServices.Marshal]::SizeOf([type][WmmtBorderlessNative+MONITORINFO])
-    if (-not [WmmtBorderlessNative]::GetMonitorInfo($monitor, [ref]$monitorInfo)) {
-        throw 'Could not read the WMMT6 monitor bounds.'
-    }
-
-    $bounds = $monitorInfo.rcMonitor
-    $monitorWidth = $bounds.Right - $bounds.Left
-    $monitorHeight = $bounds.Bottom - $bounds.Top
-    $aspectWidth = 16.0
-    $aspectHeight = 9.0
-    if ($config.PSObject.Properties.Name -contains 'AspectWidth' -and [double]$config.AspectWidth -gt 0) {
-        $aspectWidth = [double]$config.AspectWidth
-    }
-    if ($config.PSObject.Properties.Name -contains 'AspectHeight' -and [double]$config.AspectHeight -gt 0) {
-        $aspectHeight = [double]$config.AspectHeight
-    }
-    $targetAspect = $aspectWidth / $aspectHeight
-    $targetWidth = $monitorWidth
-    $targetHeight = [int][Math]::Floor($targetWidth / $targetAspect)
-    if ($targetHeight -gt $monitorHeight) {
-        $targetHeight = $monitorHeight
-        $targetWidth = [int][Math]::Floor($targetHeight * $targetAspect)
-    }
-    $targetLeft = $bounds.Left + [int][Math]::Floor(($monitorWidth - $targetWidth) / 2.0)
-    $targetTop = $bounds.Top + [int][Math]::Floor(($monitorHeight - $targetHeight) / 2.0)
-
-    $originalStyle = [WmmtBorderlessNative]::GetWindowLongPtr($window, -16)
-    $originalExStyle = [WmmtBorderlessNative]::GetWindowLongPtr($window, -20)
-    $originalRect = New-Object WmmtBorderlessNative+RECT
-    [void][WmmtBorderlessNative]::GetWindowRect($window, [ref]$originalRect)
-
-    $backdrop = New-Object System.Windows.Forms.Form
-    $backdrop.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
-    $backdrop.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
-    $backdrop.ShowInTaskbar = $false
-    $backdrop.BackColor = [Drawing.Color]::Black
-    $backdrop.TopMost = $true
-    $backdrop.Bounds = New-Object Drawing.Rectangle($bounds.Left, $bounds.Top, $monitorWidth, $monitorHeight)
-    $backdrop.Show()
-
-    $state = [pscustomobject]@{
-        Window = $window
-        OriginalStyle = $originalStyle
-        OriginalExStyle = $originalExStyle
-        OriginalRect = $originalRect
-        Backdrop = $backdrop
-        Left = $targetLeft
-        Top = $targetTop
-        Width = $targetWidth
-        Height = $targetHeight
-        Aspect = ('{0:g}:{1:g}' -f $aspectWidth, $aspectHeight)
+    $backdrop=New-Object System.Windows.Forms.Form
+    $backdrop.FormBorderStyle='None'
+    $backdrop.ShowInTaskbar=$false
+    $backdrop.BackColor=[Drawing.Color]::Black
+    # WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW. Show only via SWP_NOACTIVATE.
+    $ex=[WmmtBorderlessNative]::GetWindowLongPtr($backdrop.Handle,-20).ToInt64()
+    [void][WmmtBorderlessNative]::SetWindowLongPtr($backdrop.Handle,-20,[IntPtr]($ex -bor 0x08000080L))
+    $state=[pscustomobject]@{
+        Window=$window; ProcessId=$GameProcess.Id; Backdrop=$backdrop; Bars=$false
+        Width=0; Height=0; Aspect='16:9'; LastBounds=''; OriginalStyle=$null; Marked=$false
+        OriginalExStyle=$null; OriginalRect=$null
     }
     try { Set-BorderlessWindow $state }
     catch { Stop-BorderlessSession $state; throw }
     return $state
 }
 
-function Set-BorderlessWindow($State) {
-    $window = [IntPtr]$State.Window
-    if ($window -eq [IntPtr]::Zero -or -not [WmmtBorderlessNative]::IsWindow($window)) { return }
-    [void][WmmtBorderlessNative]::ShowWindow($window, 9)
-    $removeStyle = [long](0x00C00000L -bor 0x00040000L -bor 0x20000000L -bor 0x01000000L -bor 0x00080000L -bor 0x00020000L -bor 0x00010000L)
-    $removeExStyle = [long](0x00000001L -bor 0x00000200L -bor 0x00020000L)
-    $liveStyle = [WmmtBorderlessNative]::GetWindowLongPtr($window, -16).ToInt64()
-    $liveExStyle = [WmmtBorderlessNative]::GetWindowLongPtr($window, -20).ToInt64()
-    [void][WmmtBorderlessNative]::SetWindowLongPtr($window, -16, [IntPtr]($liveStyle -band (-bnot $removeStyle)))
-    [void][WmmtBorderlessNative]::SetWindowLongPtr($window, -20, [IntPtr]($liveExStyle -band (-bnot $removeExStyle)))
-    $positioned = [WmmtBorderlessNative]::SetWindowPos(
-        $window, [IntPtr](-1), $State.Left, $State.Top, $State.Width, $State.Height, [uint32]0x0060
-    )
-    if (-not $positioned) {
-        $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-        throw "Could not resize the WMMT6 window (Win32 error $win32Error)."
+function Hide-WmmtBars($State) {
+    if ($State.Bars) {
+        [void][WmmtBorderlessNative]::SetWindowPos($State.Backdrop.Handle,[IntPtr]::Zero,0,0,0,0,0x97)
+        $State.Bars=$false
     }
+}
+
+function Clear-WmmtFullscreen($State) {
+    if ($State.Marked -and [WmmtBorderlessNative]::IsWindow($State.Window)) {
+        [void][WmmtBorderlessNative]::MarkFullscreen($State.Window,$false)
+    }
+    $State.Marked=$false
+}
+
+function Set-BorderlessWindow($State) {
     [System.Windows.Forms.Application]::DoEvents()
+    $window=$State.Window
+    [uint32]$ownerId=0
+    [void][WmmtBorderlessNative]::GetWindowThreadProcessId($window,[ref]$ownerId)
+    if ($ownerId -ne $State.ProcessId -or [WmmtBorderlessNative]::GetForegroundWindow() -ne $window -or
+        [WmmtBorderlessNative]::IsIconic($window)) {
+        Hide-WmmtBars $State
+        Clear-WmmtFullscreen $State
+        return
+    }
+    $info=New-Object WmmtBorderlessNative+MONITORINFO
+    $info.cbSize=[Runtime.InteropServices.Marshal]::SizeOf([type][WmmtBorderlessNative+MONITORINFO])
+    if (![WmmtBorderlessNative]::GetMonitorInfo([WmmtBorderlessNative]::MonitorFromWindow($window,2),[ref]$info)) { return }
+    $screen=$info.rcMonitor
+    $w=$screen.Right-$screen.Left
+    $h=$screen.Bottom-$screen.Top
+    $target=[WmmtBorderlessNative]::Fit($screen,(16.0/9))
+    $State.Width=$target.Right-$target.Left
+    $State.Height=$target.Bottom-$target.Top
+    $rect=New-Object WmmtBorderlessNative+RECT
+    if (![WmmtBorderlessNative]::GetWindowRect($window,[ref]$rect)) { return }
+    $style=[WmmtBorderlessNative]::GetWindowLongPtr($window,-16).ToInt64()
+    $ex=[WmmtBorderlessNative]::GetWindowLongPtr($window,-20).ToInt64()
+    if ($null -eq $State.OriginalStyle) {
+        $State.OriginalStyle=[IntPtr]$style
+        $State.OriginalExStyle=[IntPtr]$ex
+        $State.OriginalRect=$rect
+    }
+    # Preserve minimize and task switching. Never restore or activate the game.
+    $plain=$style -band (-bnot 0x00C40000L)
+    $plainEx=$ex -band (-bnot 0x00020301L)
+    $changed=$style -ne $plain -or $ex -ne $plainEx
+    if ($style -ne $plain) { [void][WmmtBorderlessNative]::SetWindowLongPtr($window,-16,[IntPtr]$plain) }
+    if ($ex -ne $plainEx) { [void][WmmtBorderlessNative]::SetWindowLongPtr($window,-20,[IntPtr]$plainEx) }
+    $topmost=($ex -band 8) -ne 0
+    if ($changed -or $topmost -or !$target.Equals($rect)) {
+        # HWND_NOTOPMOST only when needed, otherwise keep the current Z order.
+        $flags=if ($topmost) { 0x230 } else { 0x234 }
+        if (![WmmtBorderlessNative]::SetWindowPos($window,[IntPtr](-2),$target.Left,$target.Top,$State.Width,$State.Height,$flags)) { return }
+    }
+    $key="$($screen.Left),$($screen.Top),$w,$h"
+    if ($State.Width -lt $w -or $State.Height -lt $h) {
+        if (!$State.Bars -or $State.LastBounds -ne $key -or $topmost) {
+            # Insert directly behind the game without activating the backdrop.
+            $State.Bars=[WmmtBorderlessNative]::SetWindowPos($State.Backdrop.Handle,$window,$screen.Left,$screen.Top,$w,$h,0x250)
+        }
+    } else { Hide-WmmtBars $State }
+    # A centered window on an ultrawide screen does not fill the monitor.
+    # Tell Explorer which window is playing without hiding the desktop taskbar.
+    if (!$State.Marked -or $State.LastBounds -ne $key) {
+        $State.Marked=[WmmtBorderlessNative]::MarkFullscreen($window,$true)
+    }
+    $State.LastBounds=$key
 }
 
 function Stop-BorderlessSession($State) {
-    if (-not $State) { return }
-    if ($State.Backdrop -and -not $State.Backdrop.IsDisposed) {
-        $State.Backdrop.Close()
-        $State.Backdrop.Dispose()
-    }
-    $window = [IntPtr]$State.Window
-    if ($window -ne [IntPtr]::Zero -and [WmmtBorderlessNative]::IsWindow($window)) {
-        [void][WmmtBorderlessNative]::SetWindowLongPtr($window, -16, $State.OriginalStyle)
-        [void][WmmtBorderlessNative]::SetWindowLongPtr($window, -20, $State.OriginalExStyle)
-        $rect = $State.OriginalRect
-        [void][WmmtBorderlessNative]::SetWindowPos(
-            $window, [IntPtr](-2), $rect.Left, $rect.Top,
-            ($rect.Right - $rect.Left), ($rect.Bottom - $rect.Top), [uint32]0x0060
-        )
+    if (!$State) { return }
+    Clear-WmmtFullscreen $State
+    $State.Backdrop.Dispose()
+    [uint32]$ownerId=0
+    [void][WmmtBorderlessNative]::GetWindowThreadProcessId($State.Window,[ref]$ownerId)
+    if ($ownerId -eq $State.ProcessId -and $null -ne $State.OriginalStyle) {
+        [void][WmmtBorderlessNative]::SetWindowLongPtr($State.Window,-16,$State.OriginalStyle)
+        [void][WmmtBorderlessNative]::SetWindowLongPtr($State.Window,-20,$State.OriginalExStyle)
+        $r=$State.OriginalRect
+        [void][WmmtBorderlessNative]::SetWindowPos($State.Window,[IntPtr]::Zero,$r.Left,$r.Top,($r.Right-$r.Left),($r.Bottom-$r.Top),0x234)
     }
 }
 
@@ -376,9 +437,9 @@ $launchStarted = Get-Date
 $exitCode = 0
 try {
     if ($Borderless) {
-        Write-LaunchLog 'Safe launch started with integrated aspect-preserving borderless mode. WhiteScreenFix=1, Windowed=0.'
+        Write-LaunchLog "Centered borderless mode. WhiteScreenFix=1, Windowed=$windowed."
     } else {
-        Write-LaunchLog 'Safe launch started without borderless mode. WhiteScreenFix=1, Windowed=0.'
+        Write-LaunchLog "Native mode. WhiteScreenFix=1, Windowed=$windowed."
     }
     Write-LaunchLog "Profile=$profileFile Adapter=$adapterIp Server=$serverUri"
     Write-LaunchLog "OpenParrot SHA256=$($config.OpenParrotSha256)"
@@ -431,7 +492,11 @@ try {
     if ($startedAuth.HasExited) { throw "AMAuth exited before the game started (exit code $($startedAuth.ExitCode))." }
 
     Write-LaunchLog 'Starting the existing single-executable TeknoParrot profile.'
-    Start-Process -FilePath $teknoParrotExe -ArgumentList "--profile=$profileFile" -WorkingDirectory $PSScriptRoot | Out-Null
+    if ($uiRoot -ne $PSScriptRoot) {
+        Copy-Item -LiteralPath $profilePath -Destination "$uiRoot\UserProfiles\$profileFile" -Force
+        Write-LaunchLog 'Using isolated pre-update OpenParrot with the current LAN profile.'
+    }
+    Start-Process -FilePath $teknoParrotExe -ArgumentList "--profile=$profileFile" -WorkingDirectory $uiRoot | Out-Null
 
     $deadline = (Get-Date).AddMinutes(2)
     do {
@@ -461,12 +526,20 @@ try {
     if ($Borderless) {
         try {
             $borderlessState = Start-BorderlessSession $game
-            Write-LaunchLog "Borderless mode active at $($borderlessState.Width)x$($borderlessState.Height), aspect $($borderlessState.Aspect); unused monitor area is black."
+            Write-LaunchLog "Borderless mode ready. Aspect $($borderlessState.Aspect), black bars only while focused."
         } catch {
             if ($game.HasExited) { throw }
             Write-LaunchLog "Window adjustment unavailable. Keeping AMAuth running. $($_.Exception.Message)"
         }
     }
+    try {
+        $coreModule = $game.Modules | Where-Object ModuleName -eq 'OpenParrot64.dll' | Select-Object -First 1
+        if ($coreModule) { Write-LaunchLog "Loaded OpenParrot SHA256=$((Get-FileHash -LiteralPath $coreModule.FileName).Hash)" }
+        $cardModule = $game.Modules | Where-Object ModuleName -eq 'bngrw.dll' | Select-Object -First 1
+        if ($cardModule) {
+            Write-LaunchLog "Card reader loaded from $($cardModule.FileName) SHA256=$((Get-FileHash -LiteralPath $cardModule.FileName).Hash)"
+        } else { Write-LaunchLog 'Card reader module not yet visible.' }
+    } catch { Write-LaunchLog 'Card reader module check unavailable.' }
     Write-LaunchLog 'Waiting for wmn6r.exe to exit.'
     while (-not $game.HasExited) {
         if ([datetime]::UtcNow -ge $renew) {
@@ -476,7 +549,10 @@ try {
         if ($Borderless -and $borderlessState) {
             $liveWindow = $game.MainWindowHandle
             if ($liveWindow -ne [IntPtr]::Zero -and $liveWindow -ne $borderlessState.Window) {
+                Clear-WmmtFullscreen $borderlessState
                 $borderlessState.Window = $liveWindow
+                $borderlessState.OriginalStyle = $null
+                $borderlessState.LastBounds = ''
             }
             # Window recreation during a mode transition must not end the auth session.
             try { Set-BorderlessWindow $borderlessState }
@@ -486,7 +562,7 @@ try {
                 $borderlessState = $null
             }
         }
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 100
         $game.Refresh()
     }
     try { $exitCode = $game.ExitCode } catch { $exitCode = -1 }
@@ -499,6 +575,14 @@ try {
         $exitCode = 0
     } else {
         Write-LaunchLog "Outcome=$outcome AMAuthExited=$($startedAuth.HasExited) Cabinet=$($config.CabinetId)"
+        $readerFile = Join-Path (Split-Path $gameExe -Parent) 'bngrw.dll'
+        $readerBackup = "$readerFile.before-banatap"
+        if ((Test-Path -LiteralPath $readerBackup) -and
+            (Get-FileHash -LiteralPath $readerFile).Hash -eq 'D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B' -and
+            (Get-FileHash -LiteralPath $readerBackup).Hash -eq '1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74') {
+            Copy-Item -LiteralPath $readerBackup -Destination $readerFile -Force
+            Write-LaunchLog 'Restored previous card reader after abnormal game exit.'
+        }
         try {
             $event = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$gameStartedAt} -MaxEvents 20 -ErrorAction Stop |
                 Where-Object { $_.Properties[0].Value -eq 'wmn6r.exe' } | Select-Object -First 1

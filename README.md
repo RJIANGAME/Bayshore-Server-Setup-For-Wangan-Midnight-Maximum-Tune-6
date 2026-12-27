@@ -2,24 +2,26 @@
 
 A Windows setup kit for one Bayshore server and up to four player PCs on a private LAN. This guide covers **Japanese WMMT6 1.03.04**. WMMT6R and 6RR require different files.
 
-## TeknoParrot 2.0 client update on main
+## TeknoParrot 2.0 client setup
 
-The v1.8.9 download below predates this update. For an existing v1.8.9 player installation, close the game and TeknoParrot, then copy the contents of [client-setup](client-setup) from main into your existing client-setup folder. Keep your backups and runtime files. Run `START-PLAYER.bat`, choose **1** to configure, then **2** to launch Bayshore.
+The v1.8.10 client setup uses BanaTap for Japanese WMMT6 1.03.04. Option 1 installs the verified `bngrw.dll` beside the game and keeps a backup of the previous reader. A valid manual card.ini takes priority over the saved setup identity. Use C for that card or the phone reader for a separate NFC identity.
+
+Extract the new client ZIP over your existing setup, keeping your backups. Run option 1, then option 2. On the server, Players & cars → Delete Player previews affected records and creates a mandatory backup. Close all games before deletion.
 
 For the stock revision 31 profile, setup creates a separate WMMT6-BayshoreLAN entry using your own compatible revision 26 OpenParrot profile from `UserProfiles\WMMT6.xml.tap.bak` or the client setup backups. A fresh install without that older profile cannot use this recovery method. Never copy another player's profile or card files.
 
 **Option 1 overwrites 20 keyboard bindings** on revisions 26 and 31. It sets DirectInput keyboard axes and both sensitivities to 20. Steer with A/D, accelerate with W, brake with Space, shift with Q/E or 1–6, change view with Tab and toggle interruptions with I. Insert Card keeps its existing binding. Reapply custom controls after setup.
 
-Setup requests 1920×1080 in both profiles and leaves the Windows desktop unchanged. Older OpenParrot builds may ignore this setting. Profile migration and rendering still need in-game verification.
+Option 2 uses a centered 16:9 borderless window. Black bars fill any unused space while the game has focus. Alt+Tab works without an always-on-top backdrop. Setup requests 1920×1080 in both profiles and leaves the Windows desktop unchanged. Older OpenParrot builds may ignore this setting. Profile migration and rendering still need in-game verification.
 
-## Download v1.8.9
+## Download v1.8.10
 
 | Where | Download | Open after extraction |
 | --- | --- | --- |
-| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.9/Bayshore-WMMT6-Server-Setup-v1.8.9.zip) | `START-SERVER.bat` |
-| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.9/Bayshore-WMMT6-Client-Setup-v1.8.9.zip) | `START-PLAYER.bat` |
+| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.10/Bayshore-WMMT6-Server-Setup-v1.8.10.zip) | `START-SERVER.bat` |
+| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.10/Bayshore-WMMT6-Client-Setup-v1.8.10.zip) | `START-PLAYER.bat` |
 
-[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.9) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.9.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
+[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.10) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.10.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
 
 Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives contain the setup project. The server ZIP also includes the Bayshore application source, and the player ZIP includes four verified runtime assets.
 
@@ -112,7 +114,7 @@ Neither ZIP includes the game, TeknoParrot or MaxiTerminal. Keep the original ga
 1. Download and extract each ZIP to a permanent writable folder, for example `C:\Bayshore` or `C:\WMMT6-Player`. Keep the files together.
 2. To verify a download, run the following from the download folder in PowerShell and compare the hash for each file with the corresponding player or server checksum file linked above.
    ```powershell
-   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.9.zip
+   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.10.zip
    ```
 3. Open the player menu on each cabinet and note its LAN IPv4 address. If multiple addresses appear, choose the adapter connected to the server LAN.
 
@@ -192,7 +194,7 @@ Run `client-setup\Check-OpenParrot.bat` to locate the x64 runtime without modify
 
 On main, the Windows NFC reader starts invisibly with **2** and exits with WMMT6. Keep the Android app open over USB. At the card prompt press **C** for your manual card or tap a tag once for a stable virtual identity. The agent temporarily swaps card.ini during delivery and restores it afterward. No enrollment or client card list is required. Manage players on the server.
 
-Old manager links are ignored, so a previously linked tag may open a new player. Keep your backups. See the [USB reader guide](phone-reader/README.md). The v1.8.9 ZIP contains the older manager. When building an updated package, pass the directory containing the new EXE and APK to scripts/build_setup_packages.py with --tap-dir.
+Old manager links are ignored, so a previously linked tag may open a new player. Keep your backups. See the [USB reader guide](phone-reader/README.md).  When building an updated package, pass the directory containing the new EXE and APK to scripts/build_setup_packages.py with --tap-dir.
 
 ## Start, verify and stop
 
@@ -256,7 +258,7 @@ Search by player ID, access code, card ID or car name. Browse results in pages o
 
 ### Optional 3D models, parts and mode stats
 
-The [garage tools](database-editor/GARAGE.md) are included in both v1.8.9 ZIPs. **The server does not need a copy of the game.**
+The [garage tools](database-editor/GARAGE.md) are included in both v1.8.10 ZIPs. **The server does not need a copy of the game.**
 
 1. **Player** — choose **7** in `START-PLAYER.bat` with Python 3.10+ and Tkinter. Select your own game installation and save the private `.wmgarage` pack. Transfer it to your server and keep it out of Git. Skip this step if you already have a pack.
 2. **Server** — open **7**, select a player and car, and click the dashboard. **Game modes** shows Story, Versus, Ghost and Time Attack data without a pack.
@@ -337,7 +339,7 @@ powershell.exe -NoProfile -File .\client-setup\tests\Test-Client-Setup.ps1
 powershell.exe -NoProfile -File .\client-setup\tests\Test-GameSettings.ps1
 py -3 .\database-editor\test_editor.py -v
 
-py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.9.zip --tap-dir C:\Build\BayshoreTap --version 1.8.9-local
+py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.10.zip --tap-dir C:\Build\BayshoreTap --version 1.8.9-local
 ```
 
 The builder verifies the four asset hashes, packages the two roles, checks the ZIPs and writes a checksum manifest under `releases`. Inspect the file lists before publishing. Test extracted packages on separate PCs, including card persistence and a complete versus race. The offline tests do not exercise a real LAN or live player saves.

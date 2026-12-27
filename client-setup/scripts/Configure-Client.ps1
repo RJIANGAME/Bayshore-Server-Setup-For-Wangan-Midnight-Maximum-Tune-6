@@ -193,7 +193,7 @@ if ($driveSerial -ne $embeddedAuthSerial) {
 Write-Host "Matched OpenParrot/AMAuth serial: $driveSerial"
 
 $requiredClientAssets = @(
-    @{ Name = 'bngrw.dll'; Hash = '1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74'; Candidates = @((Join-Path $gameRoot 'bngrw.dll')) },
+    @{ Name = 'bngrw.dll'; Hash = 'D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B'; Candidates = @((Join-Path $gameRoot 'bngrw.dll')) },
     @{ Name = 'setting.lua.gz'; Hash = '298852A70485DBBAA889739A8A360923DFE7262231AE15CCE758F56ABF8093DD'; Candidates = @((Join-Path $gameRoot 'TP\setting.lua.gz')) },
     @{ Name = 'server_wangan.crt'; Hash = 'D3A67BD19DCE52D8062EA5D83A555311B25DD675010B6E7B49D60FA42AB6E377'; Candidates = @(
         (Join-Path $gameRoot 'data_jp\network\certs\terminal-cert_v388.pem'),
@@ -306,6 +306,24 @@ foreach ($profileText in $preflightProfileTexts) {
     }
 }
 
+$manualPath = Join-Path $gameRoot 'card.ini'
+$manualPair = $null
+if (Test-Path -LiteralPath "$manualPath.tap-live.bak") {
+    throw 'Unfinished NFC swap. Restore the manual card before configuring this cabinet.'
+}
+if (Test-Path -LiteralPath $manualPath -PathType Leaf) {
+    $ini = [IO.File]::ReadAllText($manualPath)
+    $codes = [regex]::Matches($ini,'(?im)^[ \t]*accessCode[ \t]*=[ \t]*([0-9]{20})[ \t]*\r?$')
+    $chips = [regex]::Matches($ini,'(?im)^[ \t]*chipId[ \t]*=[ \t]*([0-9a-f]{32})[ \t]*\r?$')
+    if ($codes.Count -ne 1 -or $chips.Count -ne 1 -or $ini -notmatch '(?im)^\[card\][ \t]*\r?$') {
+        throw 'Invalid card.ini. Restore a valid manual card before setup. No card was replaced.'
+    }
+    $manualPair = @{ AccessCode=$codes[0].Groups[1].Value; CardId=$chips[0].Groups[1].Value.ToUpperInvariant() }
+    if ($manualPair.AccessCode -in @('30764352518498791337',('0'*20)) -or
+        $manualPair.CardId -in @('7F5C9744F111111143262C3300040610',('0'*32))) {
+        throw 'Placeholder card.ini detected. Move it aside before setup to recover the saved cabinet identity.'
+    }
+}
 $preflightIdentityPath = Join-Path $clientRoot 'generated-client-identity.json'
 if (Test-Path -LiteralPath $preflightIdentityPath -PathType Leaf) {
     $preflightIdentity = Get-Content -LiteralPath $preflightIdentityPath -Raw | ConvertFrom-Json
@@ -380,7 +398,15 @@ function Install-VerifiedAsset([string]$Name, [string]$Destination, [string]$Exp
     Copy-Item -LiteralPath $source -Destination $Destination -Force
 }
 
-Install-VerifiedAsset 'bngrw.dll' (Join-Path $gameRoot 'bngrw.dll') '1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74'
+$readerPath = Join-Path $gameRoot 'bngrw.dll'
+$readerBackup = "$readerPath.before-banatap"
+if ((Test-Path -LiteralPath $readerPath -PathType Leaf) -and
+    !(Test-Path -LiteralPath $readerBackup) -and
+    (Get-FileHash -LiteralPath $readerPath).Hash -eq '1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74') {
+    [IO.File]::Copy($readerPath, $readerBackup, $false)
+}
+Install-VerifiedAsset 'bngrw.dll' $readerPath 'D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B'
+Write-Host 'BanaTap for WMMT6 1.03.04 installed.'
 Backup-File $gameSettingsPath
 New-Item -ItemType Directory -Force -Path (Split-Path $gameSettingsPath -Parent) | Out-Null
 [IO.File]::WriteAllBytes($gameSettingsPath, $configuredGameSettings)
@@ -423,6 +449,12 @@ $cardPath = Join-Path $gameRoot 'card.ini'
 $identity = $null
 if (Test-Path -LiteralPath $identityPath -PathType Leaf) {
     $identity = Get-Content -LiteralPath $identityPath -Raw | ConvertFrom-Json
+    if ($manualPair -and ($identity.AccessCode -ne $manualPair.AccessCode -or $identity.CardId -ne $manualPair.CardId)) {
+        Backup-File $identityPath
+        $identity.AccessCode = $manualPair.AccessCode
+        $identity.CardId = $manualPair.CardId
+        Write-Host 'Kept the manual card from card.ini and updated the saved cabinet identity.'
+    }
 } else {
     $accessCode = $null
     $cardId = $null
@@ -514,7 +546,7 @@ Set-TeknoParrotField 'TerminalMode' '0'
 Set-TeknoParrotField 'TerminalEmulator' '1'
 Set-TeknoParrotField 'Banapass Connection' '1'
 Set-TeknoParrotField 'WhiteScreenFix' '1'
-Set-TeknoParrotField 'Windowed' '0'
+Set-TeknoParrotField 'Windowed' '1'
 Set-TeknoParrotField 'NetworkAdapterIP' ([string]$config.AdapterIp)
 Set-TeknoParrotField 'RouterIP' ([string]$config.RouterIp) 'Network'
 Set-TeknoParrotField 'AccessCode' ([string]$identity.AccessCode) 'Banapass'
@@ -656,7 +688,7 @@ Write-Host "Backups: $backupRoot"
 Write-Host "Server: https://$($config.ServerIp):9002"
 Write-Host "TeknoParrot profile (configured in place): $profilePath"
 Write-Host "Aspect-preserving borderless launcher: $safeLauncherBat"
-Write-Host 'White Screen Fix: enabled; Windowed mode: disabled'
+Write-Host 'White Screen Fix and Windowed mode enabled'
 Write-Host 'Borderless mode: centered 16:9 with black bars; display resolution is unchanged'
 Write-Host "Client identity: $identityPath"
 Write-Host "Cabinet number: $cabinetId (game mPcbId=$($cabinetId - 1), AMAuth netID=$cabinetId)"

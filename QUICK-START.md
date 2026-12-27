@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.8
+# Bayshore WMMT6 LAN setup | 1.8.10
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.

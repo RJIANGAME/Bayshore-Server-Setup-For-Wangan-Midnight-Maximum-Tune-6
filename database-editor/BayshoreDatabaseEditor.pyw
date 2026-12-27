@@ -344,6 +344,67 @@ END IF;
 END {delimiter};
 COMMIT;''')
 
+    @staticmethod
+    def _player_scope(player_id):
+        uid = int(player_id)
+        cars = f'SELECT * FROM "Car" WHERE "userId"={uid}'
+        ids = f'SELECT "carId" FROM ({cars}) owned'
+        filters = {name: f'"carId" IN ({ids})' for name in (
+            "CarItem", "CarPathandTuning", "CarCrown", "TimeAttackRecord", "GhostTrail",
+            "GhostBattleRecord", "OCMPlayRecord", "OCMTop1Ghost", "OCMTop1GhostTrail",
+            "OCMTally", "OCMGhostBattleRecord", "OCMGhostTrail", "GhostRegisteredFromTerminal",
+            "CarCrownDetect")}
+        for name, key in [("CarChallenger", "challengerCarId"), ("CarStampTarget", "stampTargetCarId")]:
+            filters[name] = f'"carId" IN ({ids}) OR "{key}" IN ({ids})'
+        filters["ScratchSquare"] = f'"sheetId" IN (SELECT id FROM "ScratchSheet" WHERE "userId"={uid})'
+        for name in ("ScratchSheet", "UserItem", "Car"):
+            filters[name] = f'"userId"={uid}'
+        for name in ("CarGTWing", "CarSettings", "CarState"):
+            filters[name] = f'"dbId" IN (SELECT "{name[0].lower()+name[1:]}DbId" FROM ({cars}) owned)'
+        filters["User"] = f'id={uid}'
+        return filters
+
+    def player_delete_plan(self, player_id):
+        # Compare both row identity and PostgreSQL row versions after confirmation.
+        selects = [
+            f"""SELECT '{table}' AS name, count(*) AS n,
+                md5(coalesce(string_agg(ctid::text || ':' || xmin::text, ',' ORDER BY ctid), '')) AS stamp
+                FROM {quote_ident(table)} WHERE {condition}"""
+            for table, condition in self._player_scope(player_id).items()]
+        return " UNION ALL ".join(selects)
+
+    def preview_player_delete(self, player_id, columns, original):
+        plan = self.player_delete_plan(player_id)
+        predicate = row_predicate(columns, original)
+        _, rows = self.query(f"""SELECT name, n, stamp FROM ({plan}) p
+            WHERE EXISTS (SELECT 1 FROM "User" WHERE id={int(player_id)} AND {predicate}) ORDER BY name;""")
+        if not rows:
+            raise RuntimeError("Player changed. Refresh the player list.")
+        return rows
+
+    def delete_player(self, player_id, preview):
+        scope = self._player_scope(player_id)
+        if ([r[0] for r in preview] != sorted(scope) or
+                not all(str(n).isdigit() and re.fullmatch('[0-9a-f]{32}', stamp) for _, n, stamp in preview)):
+            raise ValueError("Refresh the deletion preview.")
+        # Materialize the confirmed rows before removing their parent keys.
+        sql = ["BEGIN", "SET LOCAL lock_timeout='3s'",
+               "LOCK TABLE " + ", ".join(map(quote_ident, sorted(scope))) + " IN SHARE ROW EXCLUSIVE MODE"]
+        expected = ",".join(f"('{name}',{int(n)},'{stamp}')" for name, n, stamp in preview)
+        sql.append(f"""DO $$ BEGIN
+            IF EXISTS (({self.player_delete_plan(player_id)}) EXCEPT (VALUES {expected})) THEN
+                RAISE EXCEPTION 'Player data changed. Refresh before deleting.';
+            END IF;
+        END $$""")
+        for name, condition in scope.items():
+            sql.append(f'CREATE TEMP TABLE target_{name} ON COMMIT DROP AS SELECT ctid AS rid FROM {quote_ident(name)} WHERE {condition}')
+        for name in scope:
+            sql.append(f'DELETE FROM {quote_ident(name)} WHERE ctid IN (SELECT rid FROM target_{name})')
+        sql.append("COMMIT")
+        backup = self.backup()
+        self.run(";\n".join(sql)+";")
+        return backup
+
     def backup(self) -> Path:
         backup_root = self.server_root / "backups"
         backup_root.mkdir(parents=True, exist_ok=True)
@@ -692,6 +753,7 @@ class DatabaseEditor:
         ttk.Checkbutton(detail, text="Banned", variable=self.player_banned).pack(side="left", padx=8)
         ttk.Button(detail, text="Save account", command=self.save_player).pack(side="left", padx=4)
         ttk.Button(detail, text="Copy access code", command=self.copy_access_code).pack(side="left", padx=4)
+        ttk.Button(detail, text="Delete Player", command=self.delete_player).pack(side="left", padx=4)
         body = ttk.Panedwindow(parent, orient="horizontal")
         body.pack(fill="both", expand=True, padx=10, pady=10)
         car_list = ttk.LabelFrame(body, text="Player's cars", padding=8)
@@ -1091,6 +1153,32 @@ class DatabaseEditor:
             self.car_grid.selection_set(selected)
             self.reset_car_form()
         self._save_record("Car", self.car_columns, self.car_selected_row, changes, after=display)
+
+    def delete_player(self):
+        if self.busy or self.player_original is None or not self.player_grid.selection():
+            return
+        columns, original = self.player_columns, self.player_original
+        user = dict(zip((c.name for c in columns), original))
+        uid = user["id"]
+        if self.player_results[int(self.player_grid.selection()[0])][0] != uid or not self._confirm_discard():
+            return
+
+        def confirm(rows):
+            affected = "\n".join(f"{name}  ×  {n}" for name, n, _ in rows if int(n))
+            if messagebox.askyesno("Delete Player",
+                    f"Permanently delete player {uid} (card ending {(user.get('accessCode') or '')[-4:]})?\n\n"
+                    f"{affected}\n\nClose the game first. A database backup will be created before deletion.",
+                    default="no", icon="warning", parent=self.root):
+                self._run_task("Backing up and deleting player...", lambda: self.db.delete_player(uid, rows), done)
+
+        def done(backup):
+            self.player_original = self.car_selected_row = None
+            self.player_cars = []
+            self.reset_car_form()
+            messagebox.showinfo("Player deleted", f"Deleted player {uid}. Backup saved to {backup}", parent=self.root)
+            self.search_players(clear=True)
+
+        self._run_task("Checking linked records...", lambda: self.db.preview_player_delete(uid, columns, original), confirm)
 
     def save_player(self):
         if self.player_original is None:

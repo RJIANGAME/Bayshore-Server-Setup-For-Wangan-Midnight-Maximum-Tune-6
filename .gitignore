@@ -1,4 +1,5 @@
 client-setup/assets/*.dll
+!client-setup/assets/bngrw.dll
 client-setup/assets/*.gz
 client-setup/assets/*.crt
 client-setup/assets/*.key

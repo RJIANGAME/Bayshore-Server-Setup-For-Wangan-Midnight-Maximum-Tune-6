@@ -601,7 +601,7 @@ Banapass Connection:  1
 NetworkAdapterIP:     <LAN_IP>
 RouterIP:             <ROUTER_IP>
 TerminalEmulator:     1
-Windowed:             0
+Windowed:             1
 WhiteScreenFix:       1
 ```
 
@@ -614,7 +614,7 @@ LaunchSecondExecutableFirst = false
 
 Use `WMMT6.xml`. Never use `WMMT6R.xml` or `WMMT6RR.xml` for this client.
 
-Keep `WhiteScreenFix=1` to prevent the full-screen flashing seen on this cabinet, and keep `Windowed=0` because the OpenParrot windowed DXGI path can crash this supported game executable. Use `WMMT6-Launch.bat`; its coordinated post-launch borderless mode preserves 16:9, adds black bars when needed, and does not change Windows display resolution.
+Use WhiteScreenFix=1 and Windowed=1 for the current borderless launcher. Alt+Tab hides the black bars. If an older OpenParrot build crashes in windowed mode, close the game and set Windowed to 0 in the active LAN profile as a compatibility fallback.
 
 `TerminalMode` must remain `0` on the drive cabinet. `TerminalMode 1` is used only when another full WMMT6 instance acts as a terminal on a separate computer.
 

@@ -53,7 +53,7 @@ The x64 Microsoft Visual C++ 2010 SP1 runtime (`MSVCR100.dll`) is also required 
 ## What is configured
 
 - automatic detection of the installed x64 OpenParrot runtime and missing-file repair;
-- the verified OpenBanapass client file;
+- the verified BanaTap reader for WMMT6 1.03.04;
 - WMMT6 network certificates;
 - Shift-JIS-safe `AMConfig.ini` changes for MUCHA;
 - `WritableConfig.ini` with a unique drive serial;
@@ -61,7 +61,7 @@ The x64 Microsoft Visual C++ 2010 SP1 runtime (`MSVCR100.dll`) is also required 
 - `WritableConfig.ini` with a unique cabinet `netID` from 1 through 4;
 - the matching game Service cabinet number in `TP\setting.lua.gz` (`mPcbId` 0 through 3);
 - a persistent, unique client/card identity;
-- the existing WMMT6 user profile, automatically corrected with the selected game path, single-executable launching, terminal emulation, card access, the active client adapter, the real router, `WhiteScreenFix=1`, and `Windowed=0`;
+- the existing WMMT6 user profile, automatically corrected with the selected game path, single-executable launching, terminal emulation, card access, the active client adapter, the real router, `WhiteScreenFix=1`, and `Windowed=1`;
 - removal of obsolete `WMMT6-Bayshore.xml` copies that appeared as a second `Metadata Missing` game;
 - Windows hosts entries for ALL.Net;
 - the `225.0.0.1/32` multicast route on the active adapter;
@@ -69,7 +69,7 @@ The x64 Microsoft Visual C++ 2010 SP1 runtime (`MSVCR100.dll`) is also required 
 - `iauthdll.dll` registration;
 - `WMMT6-Launch.bat` and its helper/config beside `TeknoParrotUi.exe`.
 
-The launcher starts `AMAuthd.exe` directly so OpenParrot is never injected into it, then launches the existing WMMT6 profile through TeknoParrot. The required OpenParrot White Screen Fix stays enabled to prevent flashing, while its unstable `Windowed` option stays disabled. After the game creates its window, the launcher removes the border and fits a centered 16:9 image inside the current monitor. Non-16:9 displays get black bars instead of a stretched picture. Windows display resolution is never changed and no extra DLL is injected. The launcher validates the profile and server first, writes a launch log, and copies a recent WER report when the game exits unexpectedly.
+The launcher starts AMAuthd separately, then opens the game in a normal window and removes its frame. It fits a centered 16:9 picture on the monitor without changing desktop resolution. Black bars hide when you switch apps or minimize. The launcher leaves other apps in front until you return. Older OpenParrot builds that crash in windowed mode can use Windowed=0 as a fallback.
 
 Setup backs up and removes the obsolete independent `WMMT6-Borderless.*` helper from the selected TeknoParrot root. Its aspect-preserving behavior is now built into `WMMT6-Launch.bat`, avoiding two launchers competing for AMAuth or the game window.
 

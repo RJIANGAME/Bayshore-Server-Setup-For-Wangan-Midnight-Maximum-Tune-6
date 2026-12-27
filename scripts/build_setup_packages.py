@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 ASSETS = {
-    'bngrw.dll': '1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74',
+    'bngrw.dll': 'D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B',
     'setting.lua.gz': '298852A70485DBBAA889739A8A360923DFE7262231AE15CCE758F56ABF8093DD',
     'server_wangan.crt': 'D3A67BD19DCE52D8062EA5D83A555311B25DD675010B6E7B49D60FA42AB6E377',
     'server_wangan.key': '56ABEB63F00A04D54D709253E5F0F13B35ED72D4C41262A0A40F8D8BEF557C2B',
@@ -93,12 +93,21 @@ def main():
     assets = {}
     with zipfile.ZipFile(args.asset_zip) as previous:
         for name, expected in ASSETS.items():
-            entry = next(p for p in previous.namelist() if p.replace('\\', '/').endswith('/assets/' + name))
-            data = previous.read(entry)
+            if name == 'bngrw.dll':
+                # Older setup ZIPs contain the superseded reader.
+                data = (args.setup_root / 'client-setup/assets/bngrw.dll').read_bytes()
+            else:
+                entry = next(p for p in previous.namelist() if p.replace('\\', '/').endswith('/assets/' + name))
+                data = previous.read(entry)
             if hashlib.sha256(data).hexdigest().upper() != expected:
                 raise ValueError(f'Asset hash mismatch: {name}')
             assets[name] = data
     client = dict(source_files(args.setup_root, 'client-setup'))
+    for name in ('scripts/Keyboard.xml', 'third-party/BanaTap-source.zip', 'third-party/BanaTap-LICENSE.txt'):
+        key = 'client-setup/' + name
+        client[key] = (args.setup_root / key).read_bytes()
+    if hashlib.sha256(client['client-setup/third-party/BanaTap-source.zip']).hexdigest() != '61a4c56b81f171693294c4ad631e95a88a31d18ce9837f9262444bcfffb03ee1':
+        raise ValueError('Unexpected BanaTap source archive')
     if args.tap_dir:
         for filename in ('BayshoreTap.exe', 'BayshoreTap.apk'):
             client['client-setup/BayshoreTap/' + filename] = (args.tap_dir / filename).read_bytes()

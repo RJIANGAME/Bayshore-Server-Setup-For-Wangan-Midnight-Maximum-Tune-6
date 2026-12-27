@@ -1,10 +1,10 @@
 # Required client assets
 
-The v1.7.0 release ZIP includes the four verified Bayshore-specific files below. `OpenParrot64.dll` is intentionally not included or replaced; use the version supplied by the installed TeknoParrot release.
+The next client release ZIP includes the four verified Bayshore-specific files below. `OpenParrot64.dll` is intentionally not included or replaced; use the version supplied by the installed TeknoParrot release.
 
 | File | Required SHA-256 |
 |---|---|
-| `bngrw.dll` | `1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74` |
+| `bngrw.dll` | `D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B` |
 | `setting.lua.gz` | `298852A70485DBBAA889739A8A360923DFE7262231AE15CCE758F56ABF8093DD` |
 | `server_wangan.crt` | `D3A67BD19DCE52D8062EA5D83A555311B25DD675010B6E7B49D60FA42AB6E377` |
 | `server_wangan.key` | `56ABEB63F00A04D54D709253E5F0F13B35ED72D4C41262A0A40F8D8BEF557C2B` |
