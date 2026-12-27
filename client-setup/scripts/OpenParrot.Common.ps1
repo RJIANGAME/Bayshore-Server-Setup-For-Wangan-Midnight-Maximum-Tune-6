@@ -32,6 +32,9 @@ function Find-WmmtOpenParrot([string]$Root,[string]$Override) {
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Configured OpenParrotPath not found: $path" }
         return Get-WmmtOpenParrotInfo (Get-Item -LiteralPath $path).FullName
     }
+    # UI 2 moves runtimes under cores. An old root copy can survive migration.
+    $modern = Join-Path $Root 'cores\OpenParrotx64\OpenParrot64.dll'
+    if (Test-Path -LiteralPath $modern -PathType Leaf) { return Get-WmmtOpenParrotInfo $modern }
     $standard = Join-Path $Root 'OpenParrotx64\OpenParrot64.dll'
     if (Test-Path -LiteralPath $standard -PathType Leaf) { return Get-WmmtOpenParrotInfo $standard }
 
@@ -67,6 +70,9 @@ function Find-WmmtOpenParrot([string]$Root,[string]$Override) {
 
 function Get-WmmtOpenParrotRepair([string]$Root,[string]$Archive) {
     # Only fill in missing files in the standard Windows XML-profile layout.
+    if (Test-Path -LiteralPath (Join-Path $Root 'cores') -PathType Container) {
+        throw 'No x64 OpenParrot DLL detected in this cores installation. Repair OpenParrot through the TeknoParrot updater. Setup will not create a second runtime in the old location.'
+    }
     if (!(Test-Path -LiteralPath (Join-Path $Root 'TeknoParrotUi.exe') -PathType Leaf) -or
         !(Test-Path -LiteralPath (Join-Path $Root 'GameProfiles') -PathType Container)) {
         throw "No x64 OpenParrot runtime or standard TeknoParrot GameProfiles folder under $Root. Select the installed UI folder and install the WMMT6 components first."

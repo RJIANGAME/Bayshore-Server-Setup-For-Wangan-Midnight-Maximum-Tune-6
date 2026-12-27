@@ -2,6 +2,16 @@
 
 A Windows setup kit for one Bayshore server and up to four player PCs on a private LAN. This guide covers **Japanese WMMT6 1.03.04**. WMMT6R and 6RR require different files.
 
+## TeknoParrot 2.0 client update on main
+
+The v1.8.9 download below predates this update. For an existing v1.8.9 player installation, close the game and TeknoParrot, then copy the contents of [client-setup](client-setup) from main into your existing client-setup folder. Keep your backups and runtime files. Run `START-PLAYER.bat`, choose **1** to configure, then **2** to launch Bayshore.
+
+For the stock revision 31 profile, setup creates a separate WMMT6-BayshoreLAN entry using your own compatible revision 26 OpenParrot profile from `UserProfiles\WMMT6.xml.tap.bak` or the client setup backups. A fresh install without that older profile cannot use this recovery method. Never copy another player's profile or card files.
+
+**Option 1 overwrites 20 keyboard bindings** on revisions 26 and 31. It sets DirectInput keyboard axes and both sensitivities to 20. Steer with A/D, accelerate with W, brake with Space, shift with Q/E or 1–6, change view with Tab and toggle interruptions with I. Insert Card keeps its existing binding. Reapply custom controls after setup.
+
+Setup requests 1920×1080 in both profiles and leaves the Windows desktop unchanged. Older OpenParrot builds may ignore this setting. Profile migration and rendering still need in-game verification.
+
 ## Download v1.8.9
 
 | Where | Download | Open after extraction |

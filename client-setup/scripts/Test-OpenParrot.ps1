@@ -19,8 +19,24 @@ foreach ($part in 'TeknoParrotUi.exe','GameProfiles','UserProfiles') {
 }
 $info = Find-WmmtOpenParrot $root ([string]$config.OpenParrotPath)
 if ($info) {
-    Write-Host "Compatible x64 OpenParrot: $($info.Path)" -ForegroundColor Green
+    Write-Host "Verified x64 OpenParrot DLL: $($info.Path)" -ForegroundColor Green
     Write-Host "SHA-256: $($info.Hash)"
+    $profileFile = 'WMMT6.xml'
+    $launcher = Join-Path $root 'WMMT6-Launch.json'
+    if (Test-Path -LiteralPath $launcher -PathType Leaf) {
+        $selected = (Get-Content -LiteralPath $launcher -Raw -Encoding UTF8 | ConvertFrom-Json).ProfileFile
+        if ($selected -eq 'WMMT6-BayshoreLAN.xml') { $profileFile = $selected }
+    }
+    foreach ($folder in 'GameProfiles','UserProfiles') {
+        $profile = Join-Path $root "$folder\$profileFile"
+        if (Test-Path -LiteralPath $profile -PathType Leaf) {
+            $game = ([xml][IO.File]::ReadAllText($profile)).GameProfile
+            Write-Host "$folder $profileFile revision $($game.GameProfileRevision) uses $($game.EmulatorType)"
+            if ($game.EmulatorType -eq 'TeknoParrot') {
+                Write-Warning 'This profile selects the TeknoParrot engine. DLL detection alone does not enable Bayshore.'
+            }
+        }
+    }
 } else {
     Write-Warning 'No compatible OpenParrot x64 runtime found. Run Configure-Client.bat to repair a standard installation.'
     exit 1

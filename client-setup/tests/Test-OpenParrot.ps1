@@ -32,6 +32,12 @@ try {
     $bad[$pe+4]=0x4c; $bad[$pe+5]=1
     [IO.File]::WriteAllBytes($repair.Path,$bad)
     Assert-Rejected {Find-WmmtOpenParrot $root} 'Not an x64'
+    $folder = Join-Path $root 'cores\OpenParrotx64'
+    $null = [IO.Directory]::CreateDirectory($folder)
+    $modern = Join-Path $folder 'OpenParrot64.dll'
+    [IO.File]::Copy($renamed,$modern)
+    Assert-OpenParrot ((Find-WmmtOpenParrot $root).Path -eq $modern) 'UI 2 should prefer cores over obsolete root files'
+    Assert-Rejected {Get-WmmtOpenParrotRepair $root $Archive} 'cores installation'
     Write-Host 'PASS verified repair, preservation, standard and nested locations, ambiguous selection, override, invalid ZIP and x86 rejection.'
 } finally {
     if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }

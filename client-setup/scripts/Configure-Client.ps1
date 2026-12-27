@@ -1,10 +1,10 @@
 [CmdletBinding()]
-param()
+param([switch]$CheckOnly,[string]$FromLauncher)
 
 $ErrorActionPreference = 'Stop'
 $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]::new($currentIdentity)
-if (-not $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+if (!$CheckOnly -and -not $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Client setup must run as administrator. Right-click Configure-Client.bat and select Run as administrator.'
 }
 $clientRoot = Split-Path $PSScriptRoot -Parent
@@ -13,6 +13,14 @@ $assetRoot = Join-Path $clientRoot 'assets'
 
 if (-not (Test-Path -LiteralPath $configPath)) { throw "Missing $configPath" }
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+if ($FromLauncher) {
+    if (!$CheckOnly) { throw 'FromLauncher is only supported with CheckOnly.' }
+    $launch = Get-Content -LiteralPath $FromLauncher -Raw -Encoding UTF8 | ConvertFrom-Json
+    $config.GamePath = $launch.GameExecutable
+    $config.TeknoParrotPath = Join-Path (Split-Path $FromLauncher -Parent) 'TeknoParrotUi.exe'
+    $config.ServerIp = ([uri]$launch.ServerUri).Host
+    $config | Add-Member -Force -NotePropertyName CabinetId -NotePropertyValue $launch.CabinetId
+}
 
 function Require-IPv4([string]$Name, [string]$Value) {
     $parsed = $null
@@ -149,7 +157,7 @@ $gameRoot = Split-Path $gameExe -Parent
 $tpRoot = Split-Path $tpExe -Parent
 $amcus = Join-Path $gameRoot 'AMCUS'
 $launcherSourceRoot = Join-Path $clientRoot 'launcher'
-if (Get-Process -Name 'wmn6r', 'TeknoParrotUi' -ErrorAction SilentlyContinue) {
+if (!$CheckOnly -and (Get-Process -Name 'wmn6r', 'TeknoParrotUi' -ErrorAction SilentlyContinue)) {
     throw 'Close WMMT6 and TeknoParrot before setup, so they cannot overwrite the new cabinet settings. No client files were changed.'
 }
 
@@ -272,6 +280,16 @@ if (-not (Test-Path -LiteralPath $preflightUserProfile -PathType Leaf)) {
     throw "TeknoParrot user profile is missing: $preflightUserProfile. Configure WMMT6 once in TeknoParrot, then run setup again. No client files were changed."
 }
 $preflightProfileXml = [xml](Get-Content -LiteralPath $preflightUserProfile -Raw)
+$baseRuntime = ([xml][IO.File]::ReadAllText($preflightBaseProfile.FullName)).GameProfile.EmulatorType
+$lanPlan = $null
+. (Join-Path $PSScriptRoot 'BayshoreProfile.ps1')
+Set-WmmtFullHD $preflightProfileXml
+if ($baseRuntime -eq 'TeknoParrot' -or $preflightProfileXml.GameProfile.EmulatorType -eq 'TeknoParrot') {
+    if ($preflightBaseProfile.Name -ne 'WMMT6.xml') { throw 'Choose the standard WMMT6 profile for Bayshore setup.' }
+    $lanPlan = Get-BayshoreProfilePlan $tpRoot $clientRoot $gameExe
+    Set-WmmtKeyboard $preflightProfileXml
+    Write-Host 'Using a dedicated Bayshore LAN profile. Setup applies keyboard controls and resolution to both profiles.'
+}
 if (-not $preflightProfileXml.SelectSingleNode('/GameProfile/GamePath') -or
     -not $preflightProfileXml.SelectSingleNode('/GameProfile/ConfigValues')) {
     throw 'Profile missing GamePath or ConfigValues. Save the WMMT6 profile in TeknoParrot first.'
@@ -311,8 +329,17 @@ if (-not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $config.AdapterIp -Err
 $gameSettingsPath = Join-Path $gameRoot 'TP\setting.lua.gz'
 $gameSettingsSource = if (Test-Path -LiteralPath $gameSettingsPath -PathType Leaf) { $gameSettingsPath } else { [string]$resolvedClientAssets['setting.lua.gz'] }
 $configuredGameSettings = Set-WmmtCabinetSettings ([IO.File]::ReadAllBytes($gameSettingsSource)) $cabinetId
+if ($CheckOnly) {
+    Write-Host 'Option 1 preflight passed. No changes applied.' -ForegroundColor Green
+    return
+}
 Write-Host 'Complete client preflight passed. Applying configuration...' -ForegroundColor Green
 Install-WmmtOpenParrotRepair $openParrotInfo
+if ($lanPlan) {
+    Install-BayshoreProfilePlan $lanPlan
+    $preflightBaseProfile = Get-Item -LiteralPath $lanPlan.Base
+    $preflightUserProfile = $lanPlan.User
+}
 
 $backupRoot = Join-Path $clientRoot ("backups\{0}" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
@@ -442,10 +469,7 @@ $writablePath = Join-Path $amcus 'WritableConfig.ini'
 Backup-File $writablePath
 [IO.File]::WriteAllText($writablePath, "[RuntimeConfig]`r`nmode=`r`nnetID=$cabinetId`r`nserialID=$($identity.DriveSerial)`r`n", [Text.UTF8Encoding]::new($false))
 
-# Configure only the existing WMMT6 user profile. A renamed GameProfile copy
-# appears as a second "Metadata Missing" game in TeknoParrot, so v1.3.1 no
-# longer creates WMMT6-Bayshore.xml. AMAuth is started by the external launcher
-# and the normal profile launches only wmn6r.exe.
+# The launcher starts AMAuth externally. Configure only the chosen OpenParrot entry.
 Backup-File $profilePath
 [xml]$profileXml = Get-Content -LiteralPath $profilePath -Raw
 
@@ -496,11 +520,14 @@ Set-TeknoParrotField 'RouterIP' ([string]$config.RouterIp) 'Network'
 Set-TeknoParrotField 'AccessCode' ([string]$identity.AccessCode) 'Banapass'
 Set-TeknoParrotField 'Card ID' ([string]$identity.CardId.ToUpperInvariant()) 'Banapass'
 
-$xmlSettings = [Xml.XmlWriterSettings]::new()
-$xmlSettings.Encoding = [Text.UTF8Encoding]::new($false)
-$xmlSettings.Indent = $true
-$xmlWriter = [Xml.XmlWriter]::Create($profilePath, $xmlSettings)
-try { $profileXml.Save($xmlWriter) } finally { $xmlWriter.Dispose() }
+Set-WmmtFullHD $profileXml
+Set-WmmtKeyboard $profileXml
+Save-WmmtProfile $profileXml $profilePath
+if ($lanPlan) {
+    Backup-File $lanPlan.Original
+    Save-WmmtProfile $preflightProfileXml $lanPlan.Original
+}
+Write-Host 'Custom resolution configured: 1920 x 1080. Windows display mode unchanged.'
 
 # Remove only the obsolete filenames generated by client setup v1.2/v1.3.
 # Each file is copied into this run's timestamped backup before removal.

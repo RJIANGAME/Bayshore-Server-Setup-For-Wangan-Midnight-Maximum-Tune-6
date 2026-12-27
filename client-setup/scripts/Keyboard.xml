@@ -1,0 +1,506 @@
+<Controls>
+  <Profile revision="31">
+    <Key action="Test">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>F1</KeyboardKey>
+        <LegacyScanCode>59</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button F1</BindNameRi>
+      <BindName>Keyboard Button F1</BindName>
+    </Key>
+    <Key action="Service">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>F2</KeyboardKey>
+        <LegacyScanCode>60</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button F2</BindNameRi>
+      <BindName>Keyboard Button F2</BindName>
+    </Key>
+    <Key action="Coin">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>Oemplus</KeyboardKey>
+        <LegacyScanCode>13</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button Equals</BindNameRi>
+      <BindName>Keyboard Button Equals</BindName>
+    </Key>
+    <Key action="Wheel Axis Left">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>A</KeyboardKey>
+        <LegacyScanCode>30</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button A</BindNameRi>
+      <BindName>Keyboard Button A</BindName>
+    </Key>
+    <Key action="Wheel Axis Right">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D</KeyboardKey>
+        <LegacyScanCode>32</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D</BindNameRi>
+      <BindName>Keyboard Button D</BindName>
+    </Key>
+    <Key action="Gas">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>W</KeyboardKey>
+        <LegacyScanCode>17</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button W</BindNameRi>
+      <BindName>Keyboard Button W</BindName>
+    </Key>
+    <Key action="Brake">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>Space</KeyboardKey>
+        <LegacyScanCode>57</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button Space</BindNameRi>
+      <BindName>Keyboard Button Space</BindName>
+    </Key>
+    <Key action="Test Menu Up">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>None</KeyboardKey>
+        <LegacyScanCode>105</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button 105</BindNameRi>
+      <BindName>Keyboard Button 105</BindName>
+    </Key>
+    <Key action="Test Menu Down">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>None</KeyboardKey>
+        <LegacyScanCode>110</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button 110</BindNameRi>
+      <BindName>Keyboard Button 110</BindName>
+    </Key>
+    <Key action="Enter Switch">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>Return</KeyboardKey>
+        <LegacyScanCode>28</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button Return</BindNameRi>
+      <BindName>Keyboard Button Return</BindName>
+    </Key>
+    <Key action="Gear Shift 1">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D1</KeyboardKey>
+        <LegacyScanCode>2</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D1</BindNameRi>
+      <BindName>Keyboard Button D1</BindName>
+    </Key>
+    <Key action="Gear Shift 2">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D2</KeyboardKey>
+        <LegacyScanCode>3</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D2</BindNameRi>
+      <BindName>Keyboard Button D2</BindName>
+    </Key>
+    <Key action="Gear Shift 3">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D3</KeyboardKey>
+        <LegacyScanCode>4</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D3</BindNameRi>
+      <BindName>Keyboard Button D3</BindName>
+    </Key>
+    <Key action="Gear Shift 4">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D4</KeyboardKey>
+        <LegacyScanCode>5</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D4</BindNameRi>
+      <BindName>Keyboard Button D4</BindName>
+    </Key>
+    <Key action="Gear Shift 5">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D5</KeyboardKey>
+        <LegacyScanCode>6</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D5</BindNameRi>
+      <BindName>Keyboard Button D5</BindName>
+    </Key>
+    <Key action="Gear Shift 6">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>D6</KeyboardKey>
+        <LegacyScanCode>7</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button D6</BindNameRi>
+      <BindName>Keyboard Button D6</BindName>
+    </Key>
+    <Key action="Gear Shift Up">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>E</KeyboardKey>
+        <LegacyScanCode>18</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button E</BindNameRi>
+      <BindName>Keyboard Button E</BindName>
+    </Key>
+    <Key action="Gear Shift Down">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>Q</KeyboardKey>
+        <LegacyScanCode>16</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button Q</BindNameRi>
+      <BindName>Keyboard Button Q</BindName>
+    </Key>
+    <Key action="Perspective Switch Button">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>Tab</KeyboardKey>
+        <LegacyScanCode>15</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button Tab</BindNameRi>
+      <BindName>Keyboard Button Tab</BindName>
+    </Key>
+    <Key action="Interuption Switch Button">
+      <RawInputButton>
+        <DevicePath />
+        <DeviceType>Keyboard</DeviceType>
+        <MouseButton>None</MouseButton>
+        <KeyboardKey>I</KeyboardKey>
+        <LegacyScanCode>23</LegacyScanCode>
+        <LegacyExtended>false</LegacyExtended>
+      </RawInputButton>
+      <BindNameRi>Keyboard Button I</BindNameRi>
+      <BindName>Keyboard Button I</BindName>
+    </Key>
+  </Profile>
+  <Profile revision="26">
+    <Key action="Test">
+      <DirectInputButton>
+        <Button>106</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button F1</BindNameDi>
+      <BindName>Keyboard Button F1</BindName>
+    </Key>
+    <Key action="Service">
+      <DirectInputButton>
+        <Button>107</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button F2</BindNameDi>
+      <BindName>Keyboard Button F2</BindName>
+    </Key>
+    <Key action="Coin">
+      <DirectInputButton>
+        <Button>60</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button Equals</BindNameDi>
+      <BindName>Keyboard Button Equals</BindName>
+    </Key>
+    <Key action="Wheel Axis Left">
+      <DirectInputButton>
+        <Button>77</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button A</BindNameDi>
+      <BindName>Keyboard Button A</BindName>
+    </Key>
+    <Key action="Wheel Axis Right">
+      <DirectInputButton>
+        <Button>79</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D</BindNameDi>
+      <BindName>Keyboard Button D</BindName>
+    </Key>
+    <Key action="Gas">
+      <DirectInputButton>
+        <Button>64</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button W</BindNameDi>
+      <BindName>Keyboard Button W</BindName>
+    </Key>
+    <Key action="Brake">
+      <DirectInputButton>
+        <Button>104</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button Space</BindNameDi>
+      <BindName>Keyboard Button Space</BindName>
+    </Key>
+    <Key action="Test Menu Up">
+      <DirectInputButton>
+        <Button>152</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button 105</BindNameDi>
+      <BindName>Keyboard Button 105</BindName>
+    </Key>
+    <Key action="Test Menu Down">
+      <DirectInputButton>
+        <Button>157</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button 110</BindNameDi>
+      <BindName>Keyboard Button 110</BindName>
+    </Key>
+    <Key action="Enter Switch">
+      <DirectInputButton>
+        <Button>75</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button Return</BindNameDi>
+      <BindName>Keyboard Button Return</BindName>
+    </Key>
+    <Key action="Gear Shift 1">
+      <DirectInputButton>
+        <Button>49</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D1</BindNameDi>
+      <BindName>Keyboard Button D1</BindName>
+    </Key>
+    <Key action="Gear Shift 2">
+      <DirectInputButton>
+        <Button>50</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D2</BindNameDi>
+      <BindName>Keyboard Button D2</BindName>
+    </Key>
+    <Key action="Gear Shift 3">
+      <DirectInputButton>
+        <Button>51</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D3</BindNameDi>
+      <BindName>Keyboard Button D3</BindName>
+    </Key>
+    <Key action="Gear Shift 4">
+      <DirectInputButton>
+        <Button>52</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D4</BindNameDi>
+      <BindName>Keyboard Button D4</BindName>
+    </Key>
+    <Key action="Gear Shift 5">
+      <DirectInputButton>
+        <Button>53</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D5</BindNameDi>
+      <BindName>Keyboard Button D5</BindName>
+    </Key>
+    <Key action="Gear Shift 6">
+      <DirectInputButton>
+        <Button>54</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button D6</BindNameDi>
+      <BindName>Keyboard Button D6</BindName>
+    </Key>
+    <Key action="Gear Shift Up">
+      <DirectInputButton>
+        <Button>65</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button E</BindNameDi>
+      <BindName>Keyboard Button E</BindName>
+    </Key>
+    <Key action="Gear Shift Down">
+      <DirectInputButton>
+        <Button>63</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button Q</BindNameDi>
+      <BindName>Keyboard Button Q</BindName>
+    </Key>
+    <Key action="Perspective Switch Button">
+      <DirectInputButton>
+        <Button>62</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button Tab</BindNameDi>
+      <BindName>Keyboard Button Tab</BindName>
+    </Key>
+    <Key action="Interuption Switch Button">
+      <DirectInputButton>
+        <Button>70</Button>
+        <IsAxis>false</IsAxis>
+        <IsAxisMinus>false</IsAxisMinus>
+        <IsFullAxis>false</IsFullAxis>
+        <PovDirection>0</PovDirection>
+        <IsReverseAxis>false</IsReverseAxis>
+        <JoystickGuid>6f1d2b61-d5a0-11cf-bfc7-444553540000</JoystickGuid>
+      </DirectInputButton>
+      <BindNameDi>Keyboard Button I</BindNameDi>
+      <BindName>Keyboard Button I</BindName>
+    </Key>
+  </Profile>
+</Controls>
