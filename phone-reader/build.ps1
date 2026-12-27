@@ -38,5 +38,5 @@ try{
     Invoke-BuildStep "$bt\apksigner.bat" verify --verbose $apk
 } finally {Remove-Item Env:TAP_KEY_PASS -ErrorAction SilentlyContinue; Pop-Location}
 if(!$AndroidOnly){
-    Invoke-BuildStep "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Web.Extensions.dll /r:System.Security.dll "/out:$Out\BayshoreTap.exe" "$PSScriptRoot\Companion.cs" "$PSScriptRoot\Manager.cs"
+    Invoke-BuildStep "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Web.Extensions.dll /r:System.Security.dll "/out:$Out\BayshoreTap.exe" "$PSScriptRoot\Agent.cs"
 }

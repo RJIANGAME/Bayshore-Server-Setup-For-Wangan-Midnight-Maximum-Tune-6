@@ -1,19 +1,14 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [switch]$Borderless
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WMMT6-Client.Common.ps1')
+$tapAgent = $null
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    # Start the optional USB reader in the interactive user's normal session.
-    $reader = Join-Path $PSScriptRoot 'BayshoreTap\BayshoreTap.exe'
-    if ((Test-Path -LiteralPath $reader -PathType Leaf) -and !(Get-Process BayshoreTap -ErrorAction SilentlyContinue)) {
-        try { Start-Process -FilePath $reader -ArgumentList '--play' -WindowStyle Minimized -ErrorAction Stop }
-        catch { Write-Warning 'Bayshore Tap could not start. Manual C is still available.' }
-    }
     $quotedScript = '"' + $PSCommandPath.Replace('"', '""') + '"'
     $elevationArguments = @('-Sta', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedScript)
     if ($Borderless) { $elevationArguments += '-Borderless' }
@@ -390,6 +385,16 @@ try {
 
     $existingGame = Get-ProcessAtPath 'wmn6r' $gameExe
     if ($existingGame) { throw "The configured wmn6r.exe is already running (PID $($existingGame.Id))." }
+    $manualCard = Join-Path (Split-Path $gameExe -Parent) 'card.ini'
+    $cardBackup = "$manualCard.tap-live.bak"
+    if (Test-Path -LiteralPath $cardBackup) {
+        if ((Test-Path -LiteralPath $manualCard) -and
+            (Get-FileHash -LiteralPath $manualCard).Hash -eq (Get-FileHash -LiteralPath $cardBackup).Hash) {
+            [IO.File]::Move($cardBackup, "$cardBackup.$([guid]::NewGuid().ToString('N')).duplicate")
+        } else {
+            throw "Interrupted NFC tap. Compare card.ini with its manual card backup before playing. Restore the original and move the backup aside: $cardBackup"
+        }
+    }
 
     Stop-ProcessAtPath 'AMAuthd' $authExe
     Stop-ProcessAtPath 'muchacd' $muchaExe
@@ -443,6 +448,16 @@ try {
     $null = $game.Handle
     $gameStartedAt = $game.StartTime
     [WmmtExitMonitor]::Start($game.Id)
+    $reader = Join-Path $PSScriptRoot 'BayshoreTap\BayshoreTap.exe'
+    if (Test-Path -LiteralPath $reader -PathType Leaf) {
+        try {
+            if ((Get-Item -LiteralPath $reader).VersionInfo.FileMajorPart -lt 2) {
+                throw 'Legacy card manager detected.'
+            }
+            $tapAgent = Start-Process -FilePath $reader -ArgumentList "--agent $($game.Id)" -WindowStyle Hidden -PassThru
+            Write-LaunchLog "USB reader PID $($tapAgent.Id) follows game PID $($game.Id)."
+        } catch { Write-LaunchLog 'USB reader unavailable. Manual C remains available.' }
+    }
     if ($Borderless) {
         try {
             $borderlessState = Start-BorderlessSession $game
@@ -498,6 +513,10 @@ catch {
     $exitCode = 1
 }
 finally {
+    if ($tapAgent -and $game.HasExited) {
+        if (!$tapAgent.WaitForExit(10000)) { Write-LaunchLog 'USB reader still cleaning up.' }
+        elseif ($tapAgent.ExitCode -ne 0) { Write-LaunchLog "USB reader exited with code $($tapAgent.ExitCode)." }
+    }
     Stop-WmmtWifiSession $wifiSession
     [WmmtExitMonitor]::Stop()
     Stop-BorderlessSession $borderlessState

@@ -114,7 +114,7 @@ public final class Reader extends Activity implements NfcAdapter.ReaderCallback 
         state.setText(off?"NFC is off":paused?"Reader paused":connected?"Tap your card":"Connect by USB");
         hint.setText(nfc==null?"This device has no NFC reader.":off?"Turn on NFC in phone settings.":paused?"Resume to accept cards.":connected?
             "Hold one card against the back of your phone. Lift it before tapping again.":
-            "Start Bayshore Tap on the PC and allow USB debugging. You can test a card offline.");
+            "Allow USB debugging and start WMMT6 with option 2 on the PC.");
         control.setEnabled(nfc!=null);control.setText(off?"Open NFC settings":paused?"Resume reader":"Pause reader");
     }
     void result(String text,boolean ok){

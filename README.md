@@ -181,7 +181,7 @@ The game saves a zero-based number. Let setup change both values together. Keep 
 | 5 | Measure ping replies, loss and latency to another PC |
 | 6 | Edit common settings in English with the game closed |
 | 7 | Export a private 3D garage pack for the server |
-| 8 | Open the optional Bayshore Tap player and NFC card manager |
+| 8 | Install the optional Android USB reader on one connected phone |
 | Q | Exit the menu |
 
 ### OpenParrot setup check
@@ -190,9 +190,9 @@ Run `client-setup\Check-OpenParrot.bat` to locate the x64 runtime without modify
 
 ### Optional USB phone reader
 
-Exit any old Bayshore Tap instance. The player ZIP includes the companion and Android APK in `client-setup/BayshoreTap`. Run option **1** to install the launcher. Choose **8** or run `BayshoreTap.exe` directly. A previously installed Tap 1.0 Android app works with Windows companion 1.3. With Windows companion 1.3 and the updated launcher, tap a new NFC tag once at the card prompt to register a separate driver automatically. Existing tags retain their links. Manual C keeps using the active profile. The manager can remain open.
+On main, the Windows NFC reader starts invisibly with **2** and exits with WMMT6. Keep the Android app open over USB. At the card prompt press **C** for your manual card or tap a tag once for a stable virtual identity. The agent temporarily swaps card.ini during delivery and restores it afterward. No enrollment or client card list is required. Manage players on the server.
 
-The [Bayshore Tap guide](phone-reader/README.md) covers NFC enrollment, replacement cards, encrypted backups and searching a private server catalog. The catalog is optional. It shows player and car statistics from the last export and cannot sign in to an account by itself. To include the companion in a setup build, pass `--tap-dir` with the directory containing both built binaries to `scripts/build_setup_packages.py`.
+Old manager links are ignored, so a previously linked tag may open a new player. Keep your backups. See the [USB reader guide](phone-reader/README.md). The v1.8.9 ZIP contains the older manager. When building an updated package, pass the directory containing the new EXE and APK to scripts/build_setup_packages.py with --tap-dir.
 
 ## Start, verify and stop
 

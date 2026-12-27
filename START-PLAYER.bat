@@ -14,7 +14,7 @@ echo  4  Test Wi-Fi versus with other players
 echo  5  Check ping to another player
 echo  6  Game settings in English
 echo  7  Export private 3D garage pack for the server
-echo  8  Player and NFC card manager
+echo  8  Install Android NFC reader over USB (optional)
 echo  Q  Quit
 choice /c 12345678Q /n /m "Select: "
 if errorlevel 9 exit /b
@@ -28,12 +28,12 @@ if errorlevel 2 goto play
 call Configure-Client.bat
 goto menu
 :tap
-if not exist "BayshoreTap\BayshoreTap.exe" (
-  echo Extract the Bayshore Tap client update next to START-PLAYER.bat first.
-  pause
-  goto menu
-)
-start "" "BayshoreTap\BayshoreTap.exe" --manage
+set "adb=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
+if not exist "%adb%" set "adb=adb.exe"
+echo Connect one unlocked phone and approve USB debugging.
+"%adb%" -d install -r "BayshoreTap\BayshoreTap.apk"
+if errorlevel 1 echo Check Android Platform Tools or install BayshoreTap.apk directly on the phone.
+pause
 goto menu
 :play
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\Player.ps1" -Mode Play

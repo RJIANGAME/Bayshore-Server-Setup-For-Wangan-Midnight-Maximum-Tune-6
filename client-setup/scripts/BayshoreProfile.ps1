@@ -142,20 +142,6 @@ function Install-BayshoreProfilePlan($Plan){
                 $stream.Write($bytes,0,$bytes.Length)
             }finally{$stream.Dispose()}
         }
-        $tap=Join-Path $env:LOCALAPPDATA 'BayshoreTap'
-        if([IO.Directory]::Exists($tap)){
-            $sha=[Security.Cryptography.SHA256]::Create()
-            try{
-                $stores=foreach($name in $Plan.Original,$Plan.User){
-                    $hash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($name.ToUpperInvariant()))).Replace('-','')
-                    Join-Path $tap "$hash.dat"
-                }
-                if([IO.File]::Exists($stores[0]) -and ![IO.File]::Exists($stores[1])){
-                    [IO.File]::Copy($stores[0],$stores[1],$false)
-                    Write-Host 'Copied encrypted NFC links for this Windows user. Original retained.'
-                }
-            }finally{$sha.Dispose()}
-        }
     }catch{
         foreach($path in $created){[IO.File]::Delete($path)}
         throw
