@@ -2,14 +2,14 @@
 
 A Windows setup kit for one Bayshore server and up to four player PCs on a private LAN. This guide covers **Japanese WMMT6 1.03.04**. WMMT6R and 6RR require different files.
 
-## Download v1.8.8
+## Download v1.8.9
 
 | Where | Download | Open after extraction |
 | --- | --- | --- |
-| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.8/Bayshore-WMMT6-Server-Setup-v1.8.8.zip) | `START-SERVER.bat` |
-| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.8/Bayshore-WMMT6-Client-Setup-v1.8.8.zip) | `START-PLAYER.bat` |
+| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.9/Bayshore-WMMT6-Server-Setup-v1.8.9.zip) | `START-SERVER.bat` |
+| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.9/Bayshore-WMMT6-Client-Setup-v1.8.9.zip) | `START-PLAYER.bat` |
 
-[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.8) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.8.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
+[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.9) · [SHA-256 checksums](releases/SHA256SUMS-v1.8.9.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
 
 Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives contain the setup project. The server ZIP also includes the Bayshore application source, and the player ZIP includes four verified runtime assets.
 
@@ -102,7 +102,7 @@ Neither ZIP includes the game, TeknoParrot or MaxiTerminal. Keep the original ga
 1. Download and extract each ZIP to a permanent writable folder, for example `C:\Bayshore` or `C:\WMMT6-Player`. Keep the files together.
 2. To verify a download, run the following from the download folder in PowerShell and compare the hash for each file with the corresponding player or server checksum file linked above.
    ```powershell
-   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.8.zip
+   Get-FileHash -Algorithm SHA256 -Path .\Bayshore-WMMT6-*-Setup-v1.8.9.zip
    ```
 3. Open the player menu on each cabinet and note its LAN IPv4 address. If multiple addresses appear, choose the adapter connected to the server LAN.
 
@@ -171,7 +171,18 @@ The game saves a zero-based number. Let setup change both values together. Keep 
 | 5 | Measure ping replies, loss and latency to another PC |
 | 6 | Edit common settings in English with the game closed |
 | 7 | Export a private 3D garage pack for the server |
+| 8 | Open the optional Bayshore Tap player and NFC card manager |
 | Q | Exit the menu |
+
+### OpenParrot setup check
+
+Run `client-setup\Check-OpenParrot.bat` to locate the x64 runtime without modifying any files. Setup now recognizes alternate DLL locations and can restore missing files from a verified upstream package on standard Windows installations. See [OpenParrot detection and repair](client-setup/README.md#openparrot-detection-and-repair).
+
+### Optional USB phone reader
+
+Exit any old Bayshore Tap instance. The player ZIP includes the companion and Android APK in `client-setup/BayshoreTap`. Run option **1** to install the launcher. Choose **8** or run `BayshoreTap.exe` directly. A previously installed Tap 1.0 Android app works with Windows companion 1.3. With Windows companion 1.3 and the updated launcher, tap a new NFC tag once at the card prompt to register a separate driver automatically. Existing tags retain their links. Manual C keeps using the active profile. The manager can remain open.
+
+The [Bayshore Tap guide](phone-reader/README.md) covers NFC enrollment, replacement cards, encrypted backups and searching a private server catalog. The catalog is optional. It shows player and car statistics from the last export and cannot sign in to an account by itself. To include the companion in a setup build, pass `--tap-dir` with the directory containing both built binaries to `scripts/build_setup_packages.py`.
 
 ## Start, verify and stop
 
@@ -235,7 +246,7 @@ Search by player ID, access code, card ID or car name. Browse results in pages o
 
 ### Optional 3D models, parts and mode stats
 
-The [garage tools](database-editor/GARAGE.md) are included in both v1.8.8 ZIPs. **The server does not need a copy of the game.**
+The [garage tools](database-editor/GARAGE.md) are included in both v1.8.9 ZIPs. **The server does not need a copy of the game.**
 
 1. **Player** — choose **7** in `START-PLAYER.bat` with Python 3.10+ and Tkinter. Select your own game installation and save the private `.wmgarage` pack. Transfer it to your server and keep it out of Git. Skip this step if you already have a pack.
 2. **Server** — open **7**, select a player and car, and click the dashboard. **Game modes** shows Story, Versus, Ghost and Time Attack data without a pack.
@@ -316,7 +327,7 @@ powershell.exe -NoProfile -File .\client-setup\tests\Test-Client-Setup.ps1
 powershell.exe -NoProfile -File .\client-setup\tests\Test-GameSettings.ps1
 py -3 .\database-editor\test_editor.py -v
 
-py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.8.zip --version 1.8.8-local
+py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.9.zip --tap-dir C:\Build\BayshoreTap --version 1.8.9-local
 ```
 
 The builder verifies the four asset hashes, packages the two roles, checks the ZIPs and writes a checksum manifest under `releases`. Inspect the file lists before publishing. Test extracted packages on separate PCs, including card persistence and a complete versus race. The offline tests do not exercise a real LAN or live player saves.

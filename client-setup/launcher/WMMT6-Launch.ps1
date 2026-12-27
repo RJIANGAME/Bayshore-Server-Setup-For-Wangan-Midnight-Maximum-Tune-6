@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [switch]$Borderless
 )
@@ -8,6 +8,12 @@ $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    # Start the optional USB reader in the interactive user's normal session.
+    $reader = Join-Path $PSScriptRoot 'BayshoreTap\BayshoreTap.exe'
+    if ((Test-Path -LiteralPath $reader -PathType Leaf) -and !(Get-Process BayshoreTap -ErrorAction SilentlyContinue)) {
+        try { Start-Process -FilePath $reader -ArgumentList '--play' -WindowStyle Minimized -ErrorAction Stop }
+        catch { Write-Warning 'Bayshore Tap could not start. Manual C is still available.' }
+    }
     $quotedScript = '"' + $PSCommandPath.Replace('"', '""') + '"'
     $elevationArguments = @('-Sta', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $quotedScript)
     if ($Borderless) { $elevationArguments += '-Borderless' }
@@ -249,12 +255,59 @@ public static class WmmtExitMonitor {
     static Thread worker;
     static volatile bool running;
     static long lastEscape;
+    // The launcher handles only the card key for the foreground game it started.
+    [StructLayout(LayoutKind.Explicit, Size=40)]
+    struct CardKey {
+        [FieldOffset(0)] public uint type;
+        [FieldOffset(10)] public ushort scan;
+        [FieldOffset(12)] public uint flags;
+    }
+    [DllImport("user32.dll")] static extern uint SendInput(uint n, CardKey[] keys, int size);
+    static bool CardInput(uint flags) {
+        return SendInput(1,new[]{new CardKey{type=1,scan=0x2e,flags=flags}},40)==1;
+    }
+    static bool Focused(int pid) {
+        uint actual;
+        GetWindowThreadProcessId(GetForegroundWindow(),out actual);
+        return actual==(uint)pid;
+    }
+    static void CheckTap(int gamePid) {
+        if(IntPtr.Size!=8 || !Focused(gamePid))return;
+        string prefix=@"Local\BayshoreTap.C."+gamePid;
+        EventWaitHandle request;
+        if(!EventWaitHandle.TryOpenExisting(prefix,out request))return;
+        using(request){
+            if(!request.WaitOne(0))return;
+            using(var ack=EventWaitHandle.OpenExisting(prefix+".sent"))
+            using(var fail=EventWaitHandle.OpenExisting(prefix+".fail")){
+                foreach(int key in new[]{16,17,18,91,92,67})
+                    if(GetAsyncKeyState(key)<0){fail.Set();return;}
+                if(!running||!Focused(gamePid)||!CardInput(8)){fail.Set();return;}
+                bool complete=true;
+                try {
+                    for(int i=0;i<60;i++){
+                        if(!running||!Focused(gamePid)){complete=false;break;}
+                        Thread.Sleep(20);
+                    }
+                } finally {
+                    bool up=CardInput(10);
+                    if(!up)CardInput(10);
+                    if(complete&&up)ack.Set();else fail.Set();
+                }
+            }
+        }
+    }
     public static void Start(int gamePid) {
         Stop();
         Interlocked.Exchange(ref lastEscape, 0);
         running = true;
         worker = new Thread(() => {
+            int poll=0;
             while (running) {
+                if(++poll>=6){
+                    poll=0;
+                    try{CheckTap(gamePid);}catch(Exception){ /* USB reader is optional. */ }
+                }
                 uint foregroundPid;
                 GetWindowThreadProcessId(GetForegroundWindow(), out foregroundPid);
                 if (foregroundPid == (uint)gamePid && (GetAsyncKeyState(0x1B) & 0x8000) != 0)
@@ -349,19 +402,9 @@ try {
     }
     if ($LASTEXITCODE -ne 0) { throw "Bayshore is not ready at $serverUri. Start the server stack before the client." }
 
-    $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '225.0.0.1/32' -ErrorAction SilentlyContinue |
-        Where-Object {
-            $address = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $_.InterfaceIndex -IPAddress $adapterIp -ErrorAction SilentlyContinue
-            $null -ne $address
-        } | Select-Object -First 1
-    if (-not $route) { throw "The WMMT6 multicast route 225.0.0.1/32 is missing from adapter $adapterIp. Run Configure-Client.bat again as administrator." }
-
-    $multicastIp = Get-WmmtLocalIp '225.0.0.1'
     $serviceIp = Get-WmmtLocalIp ([uri]$serverUri).Host
+    $multicastIp = Repair-WmmtMulticastRoute $adapterIp ([uri]$serverUri).Host
     Write-LaunchLog "Cabinet=$($config.CabinetId) Multicast=$multicastIp Service=$serviceIp"
-    if ($multicastIp -ne $adapterIp -or $serviceIp -ne $adapterIp) {
-        throw "Network mismatch: game $adapterIp, multicast $multicastIp, server route $serviceIp. Disconnect unused adapters or VPN and rerun Configure-Client.bat."
-    }
 
     $registered = Register-WmmtRelay ([uri]$serverUri).Host
     Write-LaunchLog "Automatic relay registration: $registered (older servers use manual relay or multicast)."

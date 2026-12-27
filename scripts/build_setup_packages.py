@@ -87,6 +87,7 @@ def main():
     parser.add_argument('--bayshore-root', type=Path, required=True)
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
+    parser.add_argument('--tap-dir', type=Path, help='Folder with the built BayshoreTap.exe and BayshoreTap.apk')
     parser.add_argument('--version', default='1.8.9-dev')
     args = parser.parse_args()
     assets = {}
@@ -98,6 +99,10 @@ def main():
                 raise ValueError(f'Asset hash mismatch: {name}')
             assets[name] = data
     client = dict(source_files(args.setup_root, 'client-setup'))
+    if args.tap_dir:
+        for filename in ('BayshoreTap.exe', 'BayshoreTap.apk'):
+            client['client-setup/BayshoreTap/' + filename] = (args.tap_dir / filename).read_bytes()
+        client['client-setup/BayshoreTap/README.md'] = (args.setup_root / 'phone-reader/README.md').read_bytes()
     client['client-setup/scripts/garage3d.py'] = (args.setup_root / 'database-editor/garage3d.py').read_bytes()
     client['QUICK-START.md'] = (args.setup_root / 'QUICK-START.md').read_bytes()
     client['START-PLAYER.bat'] = (args.setup_root / 'START-PLAYER.bat').read_bytes()
@@ -107,6 +112,7 @@ def main():
     server = {'START-SERVER.bat': (args.setup_root / 'START-SERVER.bat').read_bytes()}
     server['database-editor/garage3d.html'] = (args.setup_root / 'database-editor/garage3d.html').read_bytes()
     server['database-editor/garage.png'] = (args.setup_root / 'database-editor/garage.png').read_bytes()
+    server['database-editor/Export-Tap-Players.pyw'] = (args.setup_root / 'phone-reader/Export-Tap-Players.pyw').read_bytes()
     for folder in ('server-terminal-setup', 'server-setup', 'server-tools', 'database-editor'):
         server.update(source_files(args.setup_root, folder))
     for name in ('SERVER-MENU.bat', 'Configure-Server.bat', 'Backup-Player-Data.bat', 'Restore-Player-Data.bat', 'Merge-Player-Data.bat', 'Bayshore-Database-Editor.bat', 'QUICK-START.md'):

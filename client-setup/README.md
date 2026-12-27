@@ -33,7 +33,7 @@ The server address is validated before setup continues. The active client IPv4 a
 
 ## Required assets
 
-The release ZIP includes four verified Bayshore-specific assets: `bngrw.dll`, `setting.lua.gz`, and the certificate/key pair. It does not distribute or overwrite `OpenParrot64.dll`; setup preserves the version supplied by the selected TeknoParrot installation. Setup checks the entire client, every asset, AMCUS configuration, the existing WMMT6 profile, client identity, and network adapter before modifying anything.
+The release ZIP includes four verified Bayshore-specific assets: `bngrw.dll`, `setting.lua.gz`, and the certificate/key pair. Setup preserves existing OpenParrot files. If the x64 runtime is absent from a standard installation, setup can download and verify the official TeknoGods package. Setup checks the entire client, every asset, AMCUS configuration, the existing WMMT6 profile, client identity, and network adapter before modifying anything.
 
 Every SHA-256 listed in [assets/README.md](assets/README.md) is verified before changing the client. No runtime file, certificate, or key needs to be selected separately when using the release ZIP.
 
@@ -52,7 +52,7 @@ The x64 Microsoft Visual C++ 2010 SP1 runtime (`MSVCR100.dll`) is also required 
 
 ## What is configured
 
-- the existing TeknoParrot-supplied OpenParrot runtime, preserved unchanged;
+- automatic detection of the installed x64 OpenParrot runtime and missing-file repair;
 - the verified OpenBanapass client file;
 - WMMT6 network certificates;
 - Shift-JIS-safe `AMConfig.ini` changes for MUCHA;
@@ -96,3 +96,11 @@ to persistent `netsh` or `route.exe` syntax on Windows versions that reject it.
 `iauthdll.dll` is registered from its AMCUS working directory. If Windows
 rejects re-registration, setup accepts an existing COM registration only when
 the registered DLL exists and its SHA-256 matches the selected client's DLL.
+
+## OpenParrot detection and repair
+
+Run **Check-OpenParrot.bat** for a read-only check, or go straight to **Configure-Client.bat**. Select the TeknoParrotUi.exe you actually use to play WMMT6. Set up the game in TeknoParrot once first. Bayshore requires compatible GameProfiles and UserProfiles XML files.
+
+Setup prefers OpenParrotx64\OpenParrot64.dll and searches up to five directory levels under the selected UI for compatible OpenParrot64.dll, OpenParrot.dll or OpenParrotx64.dll files. It checks AMD64 architecture, the WMMT6 AMAuth serial and known crashing hashes. If two alternatives match, add an OpenParrotPath property to client-config.json with the actual DLL location. It accepts an absolute path or a path relative to the UI folder. For example, use "OpenParrotPath": "Components/OpenParrot/x64/OpenParrot.dll" if that is the file your UI uses. Never rename the Win32 DLL.
+
+If the runtime is absent, setup downloads [OpenParrotx64.zip from TeknoGods](https://github.com/teknogods/OpenParrot/releases/tag/OpenParrotx64) and checks its pinned SHA-256 before use. For offline setup, place the original verified ZIP in client-setup\assets. After preflight only missing files are installed under OpenParrotx64. An unexpected archive hash or incompatible existing DLL stops setup. Repair the components in TeknoParrot and retry. The read-only checker does not download or install anything.

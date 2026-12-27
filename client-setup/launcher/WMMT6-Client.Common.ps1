@@ -56,6 +56,43 @@ function Get-WmmtLocalIp([string]$Destination) {
     } finally { $socket.Dispose() }
 }
 
+function Repair-WmmtMulticastRoute([string]$AdapterIp, [string]$ServerIp) {
+    $service = Get-WmmtLocalIp $ServerIp
+    if ($service -ne $AdapterIp) {
+        throw "Bayshore uses $service but the cabinet is configured for $AdapterIp. Rerun player setup."
+    }
+    $nic = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $AdapterIp -AddressState Preferred -ErrorAction Stop | Select-Object -First 1
+    if (!$nic) { throw "No active adapter for $AdapterIp." }
+    $idx = $nic.InterfaceIndex
+    $prefix = '225.0.0.1/32'
+    $routes = @(Get-NetRoute -DestinationPrefix $prefix -InterfaceIndex $idx -ErrorAction SilentlyContinue)
+    if ($routes.Count -and (Get-WmmtLocalIp '225.0.0.1') -eq $AdapterIp) { return $AdapterIp }
+    if (!($routes | Where-Object NextHop -eq '0.0.0.0')) {
+        # Older installers used the adapter's DHCP address as the gateway.
+        # Windows can retain that route even after the address changes.
+        $legacy = @($routes | Where-Object {
+            $_.NextHop -ne '0.0.0.0' -and $_.RouteMetric -eq 1 -and $_.Protocol -eq 'NetMgmt'
+        })
+        if ($routes.Count -ne $legacy.Count) { throw "Custom route for $prefix on $AdapterIp left unchanged. Check Windows routing." }
+        Write-Host "Setting an on-link WMMT6 multicast route on $($nic.InterfaceAlias) ($AdapterIp)."
+        foreach ($old in $legacy) {
+            foreach ($store in 'PersistentStore','ActiveStore') {
+                Get-NetRoute -DestinationPrefix $prefix -InterfaceIndex $idx -NextHop $old.NextHop -PolicyStore $store -ErrorAction SilentlyContinue |
+                    Remove-NetRoute -Confirm:$false -ErrorAction Stop
+            }
+        }
+        & netsh.exe interface ipv4 add route prefix=225.0.0.1/32 interface=$idx nexthop=0.0.0.0 metric=1 store=persistent | Out-Host
+        if (!(Get-NetRoute -DestinationPrefix $prefix -InterfaceIndex $idx -NextHop '0.0.0.0' -ErrorAction SilentlyContinue)) {
+            New-NetRoute -DestinationPrefix $prefix -InterfaceIndex $idx -NextHop '0.0.0.0' -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop | Out-Null
+        }
+    }
+    $actual = Get-WmmtLocalIp '225.0.0.1'
+    if ($actual -ne $AdapterIp) {
+        throw "Windows still sends multicast via $actual instead of $AdapterIp. Check competing routes for $prefix."
+    }
+    return $actual
+}
+
 function Get-WmmtHostsLines([string[]]$Lines, [string]$ServerIp) {
     $names = 'tenporouter.loc','bbrouter.loc','naominet.jp'
     foreach ($line in $Lines) {

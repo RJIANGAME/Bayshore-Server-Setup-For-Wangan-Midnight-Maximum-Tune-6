@@ -80,7 +80,7 @@ function Resolve-ExecutablePath(
     $forceSelection = $ConfiguredPath -eq 'SELECT'
     if ($ConfiguredPath -and $ConfiguredPath -ne 'AUTO' -and -not $forceSelection) {
         $expanded = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($ConfiguredPath))
-        $explicitFile = if ([IO.Path]::GetExtension($expanded)) { $expanded } else { Join-Path $expanded $FileName }
+        $explicitFile = if (Test-Path -LiteralPath $expanded -PathType Container) { Join-Path $expanded $FileName } else { $expanded }
         if (Test-Path -LiteralPath $explicitFile -PathType Leaf) { return $explicitFile }
         Write-Warning "$Label was not found at the configured path: $explicitFile"
     }
@@ -162,32 +162,20 @@ if ($gameHash -notin $expectedGameHashes) {
     throw "Unsupported wmn6r.exe SHA-256: $gameHash. This package supports WMMT6 1.03.04 only."
 }
 
-$installedOpenParrotPath = Join-Path $tpRoot 'OpenParrotx64\OpenParrot64.dll'
-if (-not (Test-Path -LiteralPath $installedOpenParrotPath -PathType Leaf)) {
-    throw "TeknoParrot's OpenParrot64.dll is missing: $installedOpenParrotPath"
+. (Join-Path $PSScriptRoot 'OpenParrot.Common.ps1')
+$openParrotInfo = Find-WmmtOpenParrot $tpRoot ([string]$config.OpenParrotPath)
+if (!$openParrotInfo) {
+    $openParrotInfo = Get-WmmtOpenParrotRepair $tpRoot (Join-Path $assetRoot 'OpenParrotx64.zip')
 }
-$installedOpenParrotHash = (Get-FileHash -LiteralPath $installedOpenParrotPath -Algorithm SHA256).Hash
-$knownCrashingOpenParrotHashes = @(
-    'C91922AFAEEBFA9EF81BE2FA532DBCF0E6F4A2DF6EA3C91C5F84AD86D7790952',
-    'BF36B6971738F8B43C400BF07CB422729A8B1065CB429A1978E89782FD09A5E9'
-)
-if ($installedOpenParrotHash -in $knownCrashingOpenParrotHashes) {
-    throw "The installed OpenParrot64.dll is a known crashing build from an older Bayshore client package ($installedOpenParrotHash). Restore OpenParrot64.dll using TeknoParrot's updater or a clean TeknoParrot backup, then rerun setup. No client files were changed."
-}
-Write-Host "Preserving TeknoParrot-supplied OpenParrot64.dll: $installedOpenParrotPath (SHA-256 $installedOpenParrotHash)"
-
-# AMAuth's serialID uses the 280811... identity exposed by OpenParrot's WMMT6
-# terminal/auth path. Do not use the separate 280813... drive-dongle identity.
-$openParrotAscii = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($installedOpenParrotPath))
-$embeddedAuthSerials = @([regex]::Matches($openParrotAscii, '2808119900\d{2}') | ForEach-Object Value | Sort-Object -Unique)
-if ($embeddedAuthSerials.Count -ne 1) {
-    throw "Could not identify exactly one WMMT6 AMAuth serial in OpenParrot64.dll. Found: $($embeddedAuthSerials -join ', '). Restore or rebuild a compatible Project Asakura OpenParrot DLL."
-}
+$installedOpenParrotPath = $openParrotInfo.Path
+$installedOpenParrotHash = $openParrotInfo.Hash
+$embeddedAuthSerial = $openParrotInfo.Serial
+Write-Host "OpenParrot x64: $installedOpenParrotPath (SHA-256 $installedOpenParrotHash)"
 foreach ($required in 'WMMT6-Launch.bat', 'WMMT6-Launch.ps1', 'WMMT6-Client.Common.ps1') {
     $requiredPath = Join-Path $launcherSourceRoot $required
     if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) { throw "Required safe launcher file is missing: $requiredPath" }
 }
-$embeddedAuthSerial = [string]$embeddedAuthSerials[0]
+
 $configuredDriveSerial = if ($config.PSObject.Properties.Name -contains 'DriveSerial') { [string]$config.DriveSerial } else { 'AUTO' }
 $driveSerial = if ([string]::IsNullOrWhiteSpace($configuredDriveSerial) -or $configuredDriveSerial -eq 'AUTO') { $embeddedAuthSerial } else { $configuredDriveSerial }
 if ($driveSerial -notmatch '^\d{12}$') { throw 'DriveSerial must be AUTO or exactly 12 decimal digits.' }
@@ -324,6 +312,7 @@ $gameSettingsPath = Join-Path $gameRoot 'TP\setting.lua.gz'
 $gameSettingsSource = if (Test-Path -LiteralPath $gameSettingsPath -PathType Leaf) { $gameSettingsPath } else { [string]$resolvedClientAssets['setting.lua.gz'] }
 $configuredGameSettings = Set-WmmtCabinetSettings ([IO.File]::ReadAllBytes($gameSettingsSource)) $cabinetId
 Write-Host 'Complete client preflight passed. Applying configuration...' -ForegroundColor Green
+Install-WmmtOpenParrotRepair $openParrotInfo
 
 $backupRoot = Join-Path $clientRoot ("backups\{0}" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
@@ -539,6 +528,21 @@ foreach ($target in $safeLauncherBat, $safeLauncherScript, $safeLauncherConfig, 
 Copy-Item -LiteralPath (Join-Path $launcherSourceRoot 'WMMT6-Launch.bat') -Destination $safeLauncherBat -Force
 Copy-Item -LiteralPath (Join-Path $launcherSourceRoot 'WMMT6-Launch.ps1') -Destination $safeLauncherScript -Force
 Copy-Item -LiteralPath (Join-Path $launcherSourceRoot 'WMMT6-Client.Common.ps1') -Destination $safeLauncherCommon -Force
+$tapSource = Join-Path $clientRoot 'BayshoreTap'
+if (Test-Path -LiteralPath (Join-Path $tapSource 'BayshoreTap.exe') -PathType Leaf) {
+    $tapFolder = Join-Path $tpRoot 'BayshoreTap'
+    New-Item -ItemType Directory -Force -Path $tapFolder | Out-Null
+    foreach ($file in 'BayshoreTap.exe','BayshoreTap.apk','README.md') {
+        $from = Join-Path $tapSource $file
+        $to = Join-Path $tapFolder $file
+        if (!(Test-Path -LiteralPath $from -PathType Leaf)) { continue }
+        if ((Test-Path -LiteralPath $to) -and (Get-FileHash $from).Hash -eq (Get-FileHash $to).Hash) { continue }
+        try {
+            Backup-File $to
+            Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop
+        } catch { Write-Warning "Close Bayshore Tap and retry the optional reader update for $file." }
+    }
+}
 $safeLauncherSettings = [ordered]@{
     GameExecutable = $gameExe
     AuthExecutable = (Join-Path $amcus 'AMAuthd.exe')
@@ -584,34 +588,7 @@ Backup-File $hostsPath
 $hosts = @(Get-WmmtHostsLines ([IO.File]::ReadAllLines($hostsPath)) $config.ServerIp)
 [IO.File]::WriteAllLines($hostsPath, $hosts, [Text.UTF8Encoding]::new($false))
 
-$adapter = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $config.AdapterIp -ErrorAction Stop | Select-Object -First 1
-$route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '225.0.0.1/32' -ErrorAction SilentlyContinue |
-    Where-Object InterfaceIndex -eq $adapter.InterfaceIndex
-if (-not $route) {
-    try {
-        # 0.0.0.0 declares an on-link IPv4 route. Omitting PolicyStore writes
-        # both ActiveStore and PersistentStore; New-NetRoute rejects an
-        # explicitly supplied PersistentStore on some supported Windows builds.
-        New-NetRoute -DestinationPrefix '225.0.0.1/32' -InterfaceIndex $adapter.InterfaceIndex `
-            -NextHop '0.0.0.0' -RouteMetric 1 -ErrorAction Stop | Out-Null
-    }
-    catch {
-        Write-Warning "New-NetRoute could not create the multicast route; trying the Windows netsh fallback. $($_.Exception.Message)"
-        $netsh = Join-Path $env:WINDIR 'System32\netsh.exe'
-        & $netsh interface ipv4 add route prefix=225.0.0.1/32 interface=$($adapter.InterfaceIndex) `
-            nexthop=0.0.0.0 metric=1 store=persistent | Out-Host
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "netsh could not create the multicast route; trying the legacy route.exe fallback (exit code $LASTEXITCODE)."
-            $routeExe = Join-Path $env:WINDIR 'System32\route.exe'
-            & $routeExe -p add 225.0.0.1 mask 255.255.255.255 $config.AdapterIp metric 1 if $adapter.InterfaceIndex | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "Unable to create the persistent 225.0.0.1/32 multicast route (route.exe exit code $LASTEXITCODE)." }
-        }
-    }
-}
-$route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '225.0.0.1/32' -ErrorAction SilentlyContinue |
-    Where-Object InterfaceIndex -eq $adapter.InterfaceIndex |
-    Select-Object -First 1
-if (-not $route) { throw 'The 225.0.0.1/32 multicast route was not present after configuration.' }
+$null = Repair-WmmtMulticastRoute $config.AdapterIp $config.ServerIp
 
 $firewallEntries = @(@{ Name = 'WMMT6 Cabinet'; Program = $gameExe })
 if ($maxiExe) { $firewallEntries += @{ Name = 'WMMT6 MaxiTerminal'; Program = $maxiExe } }
