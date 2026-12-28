@@ -384,7 +384,14 @@ Backup-File (Join-Path $clientRoot 'player-local.json')
 $local = [ordered]@{ AdapterIp = $adapterIp; ServerIp = $serverIp; CabinetId = $cabinetId; Launcher = $safeLauncherBat }
 [IO.File]::WriteAllText((Join-Path $clientRoot 'player-local.json'), ($local | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
 Write-Host "Cabinet $cabinetId - add $adapterIp to the server relay for Wi-Fi."
-Write-Host 'WMMT6 client configuration completed successfully.' -ForegroundColor Green
+try{
+    . "$PSScriptRoot\PlatformTools.ps1"
+    $adb=Get-BayshoreAdb
+    Write-Host "Windows USB reader ready at $adb. Approve USB debugging on your phone."
+    Write-Host 'WMMT6 client configuration completed successfully.' -ForegroundColor Green
+}catch{
+    Write-Warning "Game configured. Phone reader unavailable. $($_.Exception.Message) Check internet access and rerun option 1."
+}
 Write-Host "Backups: $backupRoot"
 Write-Host "Server: https://$($config.ServerIp):9002"
 Write-Host "Configure controls in Wangan Midnight Maximum Tune 6 (Bayshore LAN): $profilePath"

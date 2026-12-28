@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | client 1.8.12, server 1.8.12
+# Bayshore WMMT6 LAN setup | client 1.8.13, server 1.8.13
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -86,6 +86,6 @@ Close TeknoParrot, run player option 1 and select the local game and UI. No save
 
 ### Player input and USB checks
 
-Close WMMT6 and TeknoParrot. For an existing LAN profile, run START-PLAYER.bat and choose **A** to reset just the two test-menu arrow bindings. Select the main TeknoParrotUi.exe. The tool backs up the affected LAN files. Steering remains A/D.
+Close WMMT6 and TeknoParrot. Run **option 1** to repair old Up/Down presets, enable the IC reader and configure Windows ADB. Steering remains A/D. Existing custom bindings are preserved.
 
-For **Waiting for Windows**, install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on Windows and put the platform-tools directory on PATH. Connect one unlocked phone, approve USB debugging, open Bayshore Tap and select **9**. A successful check disconnects automatically. Start **2** and keep the phone app open. Option **8** installs the APK only. The yellow Banapassport unavailable warning can still block play even when USB passes.
+Setup downloads verified Android Platform Tools from Google if missing. For offline installation, place the original platform-tools-latest-windows.zip (37.0.3) in client-setup/assets. Connect one unlocked phone, approve USB debugging and keep Bayshore Tap open. Start **option 2**. Use **9** only for troubleshooting with the game closed. Skip **8** if the APK is already installed. The yellow Banapassport unavailable warning can still block play even when USB passes.

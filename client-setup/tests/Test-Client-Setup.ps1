@@ -17,6 +17,8 @@ foreach ($cabinet in 1..4) {
     Assert-Equal $expected (Read-WmmtSettings $updated) "Service cabinet $cabinet and preserved calibration"
     Assert-Equal $expected (Read-WmmtSettings (Set-WmmtCabinetSettings $updated $cabinet)) 'Rerun preserves settings'
 }
+$off=Compress-WmmtSettings ([string]::Join([Environment]::NewLine,@('mPcbId = 0','mIcCardRw = 0')))
+if((Read-WmmtSettings (Set-WmmtCabinetSettings $off 2)) -notmatch 'mIcCardRw = 1'){throw 'Reader disabled'}
 foreach ($invalid in 0, 5) {
     $rejected = $false
     try { $null = Set-WmmtCabinetSettings $fixtureBytes $invalid } catch { $rejected = $true }

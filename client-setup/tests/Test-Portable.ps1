@@ -40,6 +40,10 @@ try {
         if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']/DirectInputButton/Button").InnerText -ne '247'){throw 'Wrong Up mapping'}
         if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Down']/RawInputButton/KeyboardKey").InnerText -ne 'Down'){throw 'Wrong Down mapping'}
         $plan.Xml.SelectSingleNode('//DirectInputButton/JoystickGuid').InnerText='local-controller'
+        $up=$plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']")
+        $up.DirectInputButton.Button='152'
+        $up.RawInputButton.KeyboardKey='None'
+        $up.RawInputButton.LegacyScanCode='105'
         Save-WmmtProfile $plan.Xml $plan.User
         [IO.File]::Delete($plan.Base)
         $newGame=Join-Path $root "Moved $revision\wmn6r.exe"
@@ -76,6 +80,9 @@ try {
             $configuredGameSettings=Set-WmmtCabinetSettings ([IO.File]::ReadAllBytes($resolvedClientAssets['setting.lua.gz'])) $cabinetId
             . "$source\scripts\Install-Files.ps1"
             Test-InstalledCabinet
+            $saved=[xml][IO.File]::ReadAllText($lanPlan.User)
+            $up=$saved.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']")
+            if($up.DirectInputButton.Button -ne '247' -or $up.RawInputButton.KeyboardKey -ne 'Up' -or !$saved.OuterXml.Contains('local-controller')){throw 'Setup arrow migration failed'}
             if($cabinetId -eq 1){
                 Undo-SetupFiles
                 foreach($path in $cardPath,$safeLauncherConfig,$readerPath){

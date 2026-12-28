@@ -200,6 +200,8 @@ Set-TeknoParrotField 'Card ID' ([string]$identity.CardId.ToUpperInvariant()) 'Ba
 Set-WmmtFullHD $profileXml
 Backup-File "$profilePath.before-1080p.bak"
 Save-WmmtProfile $profileXml $profilePath
+. "$PSScriptRoot\Arrows.ps1"
+Repair-LanControls $tpRoot
 Write-Host 'Custom resolution configured: 1920 x 1080. Windows display mode unchanged.'
 
 $identity.ProfileFile = $baseProfile.Name

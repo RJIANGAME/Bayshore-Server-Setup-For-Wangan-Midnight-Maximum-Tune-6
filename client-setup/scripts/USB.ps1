@@ -1,10 +1,12 @@
+param([switch]$InstallApp)
 $ErrorActionPreference='Stop'
 if(Get-Process BayshoreTap,wmn6r -ErrorAction SilentlyContinue){throw 'Close the game and Windows agent. Keep Bayshore Tap open on the phone.'}
-$adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-if(![IO.File]::Exists($adb)){
-    $installed=Get-Command adb.exe -ErrorAction SilentlyContinue
-    if(!$installed){throw "Missing Windows Android Platform Tools. Extract Google's platform-tools folder under $env:LOCALAPPDATA\Android\Sdk. Expected $adb"}
-    $adb=$installed.Source
+. "$PSScriptRoot\PlatformTools.ps1"
+$adb=Get-BayshoreAdb
+if($InstallApp){
+    & $adb -d install -r "$PSScriptRoot\..\BayshoreTap\BayshoreTap.apk"
+    if($LASTEXITCODE){throw 'Unlock the phone and approve USB debugging and installation.'}
+    return
 }
 $state=& $adb -d get-state
 if($LASTEXITCODE -ne 0 -or $state -ne 'device'){throw 'USB not ready. Connect one unlocked phone with a data cable, enable USB debugging and approve this PC.'}

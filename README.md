@@ -4,11 +4,11 @@ A Windows setup kit for one Bayshore server and up to four player PCs on a priva
 
 ## TeknoParrot 2.0 client setup
 
-The v1.8.12 client setup uses BanaTap for Japanese WMMT6 1.03.04. Option 1 installs the verified `bngrw.dll` beside the game and keeps a backup of the previous reader. A valid manual card.ini takes priority over the saved setup identity. Use C for that card or the phone reader for a separate NFC identity.
+The v1.8.13 client setup uses BanaTap for Japanese WMMT6 1.03.04. Option 1 installs the verified `bngrw.dll` beside the game and keeps a backup of the previous reader. A valid manual card.ini takes priority over the saved setup identity. Use C for that card or the phone reader for a separate NFC identity.
 
 Extract the new client ZIP over your existing setup, keeping your backups. Run option 1, then option 2. On the server, Players & cars → Delete Player previews affected records and creates a mandatory backup. Close all games before deletion.
 
-**Client v1.8.12** includes a clean revision 26 template and verified offline OpenParrot archive. See the [audit and clean-PC checklist](client-setup/PORTABILITY.md).
+**Client v1.8.13** includes a clean revision 26 template and verified offline OpenParrot archive. See the [audit and clean-PC checklist](client-setup/PORTABILITY.md).
 
 Run option 1 with TeknoParrot closed. Select your local executables. The new installer creates a separate WMMT6-BayshoreLAN entry and preserves the stock profiles. Open the LAN entry in TeknoParrot to configure a wheel or controller, save, close the UI and play through option 2.
 
@@ -19,18 +19,18 @@ Option 2 uses a centered 16:9 borderless window. Black bars fill any unused spac
 
 ### Player input and USB checks
 
-Close WMMT6 and TeknoParrot. For an existing LAN profile, run START-PLAYER.bat and choose **A** to reset just the two test-menu arrow bindings. Select the main TeknoParrotUi.exe. The tool backs up the affected LAN files. Steering remains A/D.
+Close WMMT6 and TeknoParrot. Run **option 1** to repair old Up/Down presets, enable the IC reader and configure Windows ADB. Steering remains A/D. Existing custom bindings are preserved.
 
-For **Waiting for Windows**, install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on Windows and put the platform-tools directory on PATH. Connect one unlocked phone, approve USB debugging, open Bayshore Tap and select **9**. A successful check disconnects automatically. Start **2** and keep the phone app open. Option **8** installs the APK only. The yellow Banapassport unavailable warning can still block play even when USB passes.
+Setup downloads verified Android Platform Tools from Google if missing. For offline installation, place the original platform-tools-latest-windows.zip (37.0.3) in client-setup/assets. Connect one unlocked phone, approve USB debugging and keep Bayshore Tap open. Start **option 2**. Use **9** only for troubleshooting with the game closed. Skip **8** if the APK is already installed. The yellow Banapassport unavailable warning can still block play even when USB passes.
 
-## Downloads for client v1.8.12 and server v1.8.12
+## Downloads for client v1.8.13 and server v1.8.13
 
 | Where | Download | Open after extraction |
 | --- | --- | --- |
-| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.12/Bayshore-WMMT6-Server-Setup-v1.8.12.zip) | `START-SERVER.bat` |
-| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.12/Bayshore-WMMT6-Client-Setup-v1.8.12.zip) | `START-PLAYER.bat` |
+| One server PC | [Server setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.13/Bayshore-WMMT6-Server-Setup-v1.8.13.zip) | `START-SERVER.bat` |
+| Each player PC | [Player setup ZIP](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/download/v1.8.13/Bayshore-WMMT6-Client-Setup-v1.8.13.zip) | `START-PLAYER.bat` |
 
-[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.12) · [Client and server checksums](releases/SHA256SUMS-v1.8.12.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
+[Release notes](https://github.com/RJIANGAME/Bayshore-Server-Setup-For-Wangan-Midnight-Maximum-Tune-6/releases/tag/v1.8.13) · [Client and server checksums](releases/SHA256SUMS-v1.8.13.txt) · [Quick start](QUICK-START.md) · [Advanced manual](MANUAL.md)
 
 Choose the named setup ZIPs under **Assets**. GitHub's automatic source archives contain the setup project. The server ZIP also includes the Bayshore application source, and the player ZIP includes four verified runtime assets.
 
@@ -348,7 +348,7 @@ powershell.exe -NoProfile -File .\client-setup\tests\Test-Client-Setup.ps1
 powershell.exe -NoProfile -File .\client-setup\tests\Test-GameSettings.ps1
 py -3 .\database-editor\test_editor.py -v
 
-py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.12.zip --tap-dir C:\Build\BayshoreTap --runtime-zip C:\Build\OpenParrotx64.zip --version 1.8.12
+py -3 .\scripts\build_setup_packages.py --setup-root . --bayshore-root C:\Build\server --asset-zip .\releases\Bayshore-WMMT6-Client-Setup-v1.8.13.zip --tap-dir C:\Build\BayshoreTap --runtime-zip C:\Build\OpenParrotx64.zip --version 1.8.13
 ```
 
 The builder verifies the four asset hashes, packages the two roles, checks the ZIPs and writes a checksum manifest under `releases`. Inspect the file lists before publishing. Test extracted packages on separate PCs, including card persistence and a complete versus race. The offline tests do not exercise a real LAN or live player saves.

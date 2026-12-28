@@ -21,6 +21,7 @@ function Set-WmmtCabinetSettings([byte[]]$Bytes, [ValidateRange(1, 4)][int]$Cabi
     # The game's Service menu displays 1-4; the saved PCB ID is zero-based (0-3).
     $pcbId = $CabinetId - 1
     $text = [regex]::Replace($text, $pattern, { param($match) $match.Groups[1].Value + $pcbId + $match.Groups[2].Value })
+    $text=[regex]::Replace($text,'(?m)^([ \t]*mIcCardRw[ \t]*=[ \t]*)0(?=[ \t]*(?:--[^\r\n]*)?\r?$)','${1}1')
     return ,(Compress-WmmtSettings $text)
 }
 
