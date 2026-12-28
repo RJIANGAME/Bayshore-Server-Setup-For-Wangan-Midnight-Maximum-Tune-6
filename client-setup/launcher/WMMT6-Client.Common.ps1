@@ -167,7 +167,7 @@ function Register-WmmtRelay([ipaddress]$Address) {
         $stream = $peer.GetStream()
         $stream.Write([Text.Encoding]::ASCII.GetBytes('WMMT6LAN'),0,8)
         return $stream.ReadByte() -eq 1
-    } catch { return $false }
+    } catch { Write-Verbose $_.Exception.Message; return $false }
     finally { $peer.Dispose() }
 }
 
@@ -176,6 +176,6 @@ function Test-WmmtTerminalTcp([ipaddress]$Address, [int]$TimeoutMs = 2500) {
     try {
         $task = $peer.ConnectAsync($Address,50765)
         return ($task.Wait($TimeoutMs) -and $peer.Connected)
-    } catch { return $false }
+    } catch { Write-Verbose $_.Exception.Message; return $false }
     finally { $peer.Dispose() }
 }

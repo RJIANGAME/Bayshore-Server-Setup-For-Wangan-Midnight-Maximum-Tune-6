@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | 1.8.10
+# Bayshore WMMT6 LAN setup | client 1.8.11, server 1.8.10
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -79,3 +79,7 @@ For saved statistics, click the dashboard and choose Game modes.
 For 3D, use player option 7 with Python 3.10+ and Tkinter to export a private .wmgarage pack.
 Copy it to the server and choose 3D model & parts → Open pack in the expanded dashboard.
 The server needs no game installation. Keep the pack private.
+
+## Fresh player PCs
+
+Close TeknoParrot, run player option 1 and select the local game and UI. No saved user profile or XML backup is required. Leave the stock game entry alone. To change controls, open Wangan Midnight Maximum Tune 6 (Bayshore LAN) in TeknoParrot, save the controls and exit the UI. Play with option 2. See client-setup/PORTABILITY.md for diagnostics and acceptance checks.

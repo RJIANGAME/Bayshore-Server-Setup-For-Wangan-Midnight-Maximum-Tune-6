@@ -88,6 +88,8 @@ def main():
     parser.add_argument('--setup-root', type=Path, required=True)
     parser.add_argument('--asset-zip', type=Path, required=True)
     parser.add_argument('--tap-dir', type=Path, help='Folder with the built BayshoreTap.exe and BayshoreTap.apk')
+    parser.add_argument('--runtime-zip', type=Path, required=True)
+    parser.add_argument('--client-only', action='store_true')
     parser.add_argument('--version', default='1.8.9-dev')
     args = parser.parse_args()
     assets = {}
@@ -102,8 +104,12 @@ def main():
             if hashlib.sha256(data).hexdigest().upper() != expected:
                 raise ValueError(f'Asset hash mismatch: {name}')
             assets[name] = data
+    runtime = args.runtime_zip.read_bytes()
+    if hashlib.sha256(runtime).hexdigest() != '7da6b385b670734447fc1a56a13fb28361d517b0a4d7a56b24b2ec5c156ae5c0':
+        raise ValueError('Unexpected OpenParrot archive')
+    assets['OpenParrotx64.zip'] = runtime
     client = dict(source_files(args.setup_root, 'client-setup'))
-    for name in ('scripts/Keyboard.xml', 'third-party/BanaTap-source.zip', 'third-party/BanaTap-LICENSE.txt'):
+    for name in ('scripts/Keyboard.xml', 'scripts/WMMT6-LAN-Template.xml', 'third-party/BanaTap-source.zip', 'third-party/BanaTap-LICENSE.txt'):
         key = 'client-setup/' + name
         client[key] = (args.setup_root / key).read_bytes()
     if hashlib.sha256(client['client-setup/third-party/BanaTap-source.zip']).hexdigest() != '61a4c56b81f171693294c4ad631e95a88a31d18ce9837f9262444bcfffb03ee1':
@@ -118,6 +124,15 @@ def main():
     client['client-setup/scripts/Test-Multiplayer-Network.ps1'] = (args.setup_root / 'server-terminal-setup/scripts/Test-Multiplayer-Network.ps1').read_bytes()
     for name, data in assets.items():
         client['client-setup/assets/' + name] = data
+    if hashlib.sha256(client['client-setup/scripts/WMMT6-LAN-Template.xml']).hexdigest() != '98e820e653cd3827cf929f6d94ac96ec1a815c30d1522b58c1bdfacaec8c9023':
+        raise ValueError('Unexpected LAN template')
+    if args.client_only:
+        dest = args.setup_root / 'releases' / f'Bayshore-WMMT6-Client-Setup-v{args.version}.zip'
+        dest.parent.mkdir(exist_ok=True)
+        digest = write_zip(dest, client)
+        dest.with_suffix('.sha256').write_text(f'{digest}  {dest.name}\n', encoding='ascii')
+        print(dest, digest)
+        return
     server = {'START-SERVER.bat': (args.setup_root / 'START-SERVER.bat').read_bytes()}
     server['database-editor/garage3d.html'] = (args.setup_root / 'database-editor/garage3d.html').read_bytes()
     server['database-editor/garage.png'] = (args.setup_root / 'database-editor/garage.png').read_bytes()

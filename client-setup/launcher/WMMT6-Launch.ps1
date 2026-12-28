@@ -21,7 +21,7 @@ $configPath = Join-Path $PSScriptRoot 'WMMT6-Launch.json'
 if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
     throw "Missing $configPath. Run Configure-Client.bat again."
 }
-$config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+$config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $gameExe = [IO.Path]::GetFullPath([string]$config.GameExecutable)
 $authExe = [IO.Path]::GetFullPath([string]$config.AuthExecutable)
 $muchaExe = [IO.Path]::GetFullPath([string]$config.MuchaExecutable)
@@ -60,7 +60,7 @@ if ($profileFile -eq 'WMMT6-BayshoreLAN.xml' -and (Test-Path -LiteralPath "$comp
 foreach ($required in $gameExe, $authExe, $muchaExe, $openParrot, $teknoParrotExe, $profilePath) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required launch file is missing: $required" }
 }
-[xml]$profileXml = Get-Content -LiteralPath $profilePath -Raw
+[xml]$profileXml = Get-Content -LiteralPath $profilePath -Raw -Encoding UTF8
 function Get-ProfileValue([string]$Name) {
     $field = @($profileXml.GameProfile.ConfigValues.FieldInformation) |
         Where-Object { [string]$_.FieldName -eq $Name } |
@@ -394,7 +394,7 @@ function Get-ProcessAtPath([string]$Name, [string]$ExpectedPath) {
         try {
             if ([IO.Path]::GetFullPath($candidate.Path) -ieq $ExpectedPath) { return $candidate }
         }
-        catch { }
+        catch { Write-Warning $_.Exception.Message }
     }
     return $null
 }
@@ -404,7 +404,7 @@ function Stop-ProcessAtPath([string]$Name, [string]$ExpectedPath) {
     if ($candidate) {
         Write-LaunchLog "Stopping stale $Name process $($candidate.Id)."
         Stop-Process -Id $candidate.Id -Force -ErrorAction Stop
-        try { $candidate.WaitForExit(5000) } catch { }
+        try { $candidate.WaitForExit(5000) } catch { Write-Warning $_.Exception.Message }
     }
 }
 
@@ -534,7 +534,7 @@ try {
     }
     try {
         $coreModule = $game.Modules | Where-Object ModuleName -eq 'OpenParrot64.dll' | Select-Object -First 1
-        if ($coreModule) { Write-LaunchLog "Loaded OpenParrot SHA256=$((Get-FileHash -LiteralPath $coreModule.FileName).Hash)" }
+        if ($coreModule) { Write-LaunchLog "Loaded OpenParrot from $($coreModule.FileName) SHA256=$((Get-FileHash -LiteralPath $coreModule.FileName).Hash)" }
         $cardModule = $game.Modules | Where-Object ModuleName -eq 'bngrw.dll' | Select-Object -First 1
         if ($cardModule) {
             Write-LaunchLog "Card reader loaded from $($cardModule.FileName) SHA256=$((Get-FileHash -LiteralPath $cardModule.FileName).Hash)"

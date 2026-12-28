@@ -68,16 +68,24 @@ function Find-WmmtOpenParrot([string]$Root,[string]$Override) {
     return $null
 }
 
-function Get-WmmtOpenParrotRepair([string]$Root,[string]$Archive) {
-    # Only fill in missing files in the standard Windows XML-profile layout.
-    if (Test-Path -LiteralPath (Join-Path $Root 'cores') -PathType Container) {
-        throw 'No x64 OpenParrot DLL detected in this cores installation. Repair OpenParrot through the TeknoParrot updater. Setup will not create a second runtime in the old location.'
+function Get-WmmtRuntimeParent($Root){
+    $cores=Join-Path $Root 'cores'
+    $ui=Join-Path $Root 'TeknoParrotUi.exe'
+    if([IO.Directory]::Exists($cores)){
+        if((Get-Item -LiteralPath $cores -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Linked cores directory at $cores. Select a regular installation."}
+        return $cores
     }
+    if([IO.File]::Exists($ui) -and [Diagnostics.FileVersionInfo]::GetVersionInfo($ui).FileMajorPart -ge 2){return $cores}
+    return $Root
+}
+
+function Get-WmmtOpenParrotRepair([string]$Root,[string]$Archive) {
     if (!(Test-Path -LiteralPath (Join-Path $Root 'TeknoParrotUi.exe') -PathType Leaf) -or
         !(Test-Path -LiteralPath (Join-Path $Root 'GameProfiles') -PathType Container)) {
         throw "No x64 OpenParrot runtime or standard TeknoParrot GameProfiles folder under $Root. Select the installed UI folder and install the WMMT6 components first."
     }
-    $dir = Join-Path $Root 'OpenParrotx64'
+    $parent=Get-WmmtRuntimeParent $Root
+    $dir = Join-Path $parent 'OpenParrotx64'
     if ((Test-Path -LiteralPath $dir) -and ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Refusing to install into a linked runtime folder: $dir"
     }
@@ -127,4 +135,45 @@ function Install-WmmtOpenParrotRepair($Info) {
         } finally { if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) } }
     }
     if ((Get-FileHash -LiteralPath $Info.Path -Algorithm SHA256).Hash -ne $Info.Hash) { throw 'OpenParrot changed during setup. Rerun setup.' }
+}
+
+function Resolve-WmmtRuntime($Root,$Info,$Archive) {
+    $parent=Get-WmmtRuntimeParent $Root
+    $expected=Join-Path $parent 'OpenParrotx64\OpenParrot64.dll'
+    if($Info -and $Info.Path -ne $expected){
+        Write-Warning "Found $($Info.Path) outside active layout. Checking $expected."
+        $Info=$null
+    }
+    # Older complete installations can stay on their own matched set.
+    $legacy=@{
+        'OpenParrot64.dll' = 'C4B65EF1F0213C82EB573B3DB8192225AA94F3BDE0182304A4E1F4C0EDC29F35'
+        'OpenParrotLoader64.exe' = 'AA5EC56C97783246F91787BE9BA33251CCEF8D730B16094C6B8D4D3B8F800E52'
+        'bngrw.dll' = 'D3D5DF6EA60B0329CACE715CF6C5146A4751A0B095A33C3F604CE867C5E16467'
+        'iDmacDrv64.dll' = '6D119F831F6F8CA248AA3B76D9B83DE22E52A615095308699BCE83A377114F62'
+    }
+    if($Info -and $Info.Hash -eq $legacy['OpenParrot64.dll']){
+        foreach($file in $legacy.Keys){
+            $path=Join-Path (Split-Path $expected) $file
+            if(![IO.File]::Exists($path) -or (Get-FileHash -LiteralPath $path).Hash -ne $legacy[$file]){
+                throw "Incomplete legacy runtime at $path. Restore the matching set or move the whole runtime folder aside and retry."
+            }
+        }
+        $Info.Repair=[ordered]@{}
+        return $Info
+    }
+    $bundle=Get-WmmtOpenParrotRepair $Root $Archive
+    $dir=Split-Path $expected
+    $missing=[ordered]@{}
+    foreach($name in $bundle.Repair.Keys){
+        $file=Join-Path $dir $name
+        if(![IO.File]::Exists($file)){$missing[$name]=$bundle.Repair[$name];continue}
+        $sha=[Security.Cryptography.SHA256]::Create()
+        try{$hash=[BitConverter]::ToString($sha.ComputeHash($bundle.Repair[$name])).Replace('-','')}finally{$sha.Dispose()}
+        $actual=(Get-FileHash -LiteralPath $file).Hash
+        if($actual -ne $hash){
+            throw "Runtime mismatch at $file. Expected $hash, found $actual. Preserve the current folder and use a supported complete runtime."
+        }
+    }
+    $bundle.Repair=$missing
+    return $bundle
 }

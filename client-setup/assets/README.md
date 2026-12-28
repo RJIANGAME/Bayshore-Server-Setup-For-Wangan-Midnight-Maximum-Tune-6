@@ -1,6 +1,6 @@
 # Required client assets
 
-The next client release ZIP includes the four verified Bayshore-specific files below. `OpenParrot64.dll` is intentionally not included or replaced; use the version supplied by the installed TeknoParrot release.
+The client ZIP includes four Bayshore files and the unmodified OpenParrotx64.zip for offline repair. See the [runtime checks](../README.md#openparrot-detection-and-repair).
 
 | File | Required SHA-256 |
 |---|---|

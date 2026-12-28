@@ -18,6 +18,11 @@ foreach ($part in 'TeknoParrotUi.exe','GameProfiles','UserProfiles') {
     Write-Host "$part present: $present"
 }
 $info = Find-WmmtOpenParrot $root ([string]$config.OpenParrotPath)
+$archive=Join-Path (Split-Path $PSScriptRoot -Parent) 'assets\OpenParrotx64.zip'
+if([IO.File]::Exists($archive)){
+    $info=Resolve-WmmtRuntime $root $info $archive
+    if($info.Repair.Count){throw "Run setup to install missing components beside $($info.Path): $($info.Repair.Keys -join ', ')"}
+}
 if ($info) {
     Write-Host "Verified x64 OpenParrot DLL: $($info.Path)" -ForegroundColor Green
     Write-Host "SHA-256: $($info.Hash)"

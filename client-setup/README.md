@@ -4,7 +4,7 @@ Open **START-PLAYER.bat** one folder up. Use 1 for setup, 2 to play, 3 for relay
 
 This folder configures a legally obtained Japanese WMMT6 1.03.04 client to use a separate Project Asakura Bayshore server. The client computer does not need Node.js, PostgreSQL, or a full Bayshore server checkout.
 
-Use the **v1.8.8 client setup ZIP** from the repository's `releases` folder. Extract it separately on each PC, close the game, and run `Configure-Client.bat` as administrator. Choose different cabinet numbers (1, 2, 3, or 4), then launch with `WMMT6-Launch.bat` beside TeknoParrot. Users upgrading from 1.7 or earlier must rerun setup on each PC.
+Use the **1.8.11 client ZIP**. Extract it separately on each PC, close the game, and run `Configure-Client.bat` as administrator. Choose different cabinet numbers (1, 2, 3, or 4), then launch with `WMMT6-Launch.bat` beside TeknoParrot. Users upgrading from 1.7 or earlier must rerun setup on each PC.
 
 v1.7.0 fixes the cabinet selector: selection 1 writes game `mPcbId=0`, selection 2 writes `mPcbId=1`, and so on. Previous packages only changed AMAuth `netID`, leaving every game at cabinet 2. Setup now changes both and preserves existing calibration, credits, audio, and other Service settings. Esc closes the game normally without the CMD launch-failed message; native crashes remain failures with diagnostics.
 
@@ -33,7 +33,7 @@ The server address is validated before setup continues. The active client IPv4 a
 
 ## Required assets
 
-The release ZIP includes four verified Bayshore-specific assets: `bngrw.dll`, `setting.lua.gz`, and the certificate/key pair. Setup preserves existing OpenParrot files. If the x64 runtime is absent from a standard installation, setup can download and verify the official TeknoGods package. Setup checks the entire client, every asset, AMCUS configuration, the existing WMMT6 profile, client identity, and network adapter before modifying anything.
+The release ZIP includes four verified Bayshore-specific assets: `bngrw.dll`, `setting.lua.gz`, and the certificate/key pair. Setup preserves existing OpenParrot files. If the x64 runtime is absent from a standard installation, setup verifies the packaged TeknoGods archive. Setup checks the entire client, every asset, AMCUS configuration, the stock WMMT6 definition, client identity, and network adapter before modifying anything.
 
 Every SHA-256 listed in [assets/README.md](assets/README.md) is verified before changing the client. No runtime file, certificate, or key needs to be selected separately when using the release ZIP.
 
@@ -56,13 +56,11 @@ The x64 Microsoft Visual C++ 2010 SP1 runtime (`MSVCR100.dll`) is also required 
 - the verified BanaTap reader for WMMT6 1.03.04;
 - WMMT6 network certificates;
 - Shift-JIS-safe `AMConfig.ini` changes for MUCHA;
-- `WritableConfig.ini` with a unique drive serial;
 - automatic matching of AMAuth `serialID` to the `280811...` auth identity embedded in OpenParrot;
 - `WritableConfig.ini` with a unique cabinet `netID` from 1 through 4;
 - the matching game Service cabinet number in `TP\setting.lua.gz` (`mPcbId` 0 through 3);
 - a persistent, unique client/card identity;
-- the existing WMMT6 user profile, automatically corrected with the selected game path, single-executable launching, terminal emulation, card access, the active client adapter, the real router, `WhiteScreenFix=1`, and `Windowed=1`;
-- removal of obsolete `WMMT6-Bayshore.xml` copies that appeared as a second `Metadata Missing` game;
+- the dedicated LAN user profile, automatically corrected with the selected game path, single-executable launching, terminal emulation, card access, the active client adapter, the real router, `WhiteScreenFix=1`, and `Windowed=1`;
 - Windows hosts entries for ALL.Net;
 - the `225.0.0.1/32` multicast route on the active adapter;
 - scoped Windows Firewall rules;
@@ -99,8 +97,8 @@ the registered DLL exists and its SHA-256 matches the selected client's DLL.
 
 ## OpenParrot detection and repair
 
-Run **Check-OpenParrot.bat** for a read-only check, or go straight to **Configure-Client.bat**. Select the TeknoParrotUi.exe you actually use to play WMMT6. Set up the game in TeknoParrot once first. Bayshore requires compatible GameProfiles and UserProfiles XML files.
+Use Check-OpenParrot.bat to inspect the runtime. Option 1 verifies the pinned archive and fills missing files in OpenParrotx64 for legacy installations or cores\OpenParrotx64 for UI 2. It leaves mismatched binaries untouched. Keep the four components as one version. Do not copy a second DLL to the UI root.
 
-Setup prefers OpenParrotx64\OpenParrot64.dll and searches up to five directory levels under the selected UI for compatible OpenParrot64.dll, OpenParrot.dll or OpenParrotx64.dll files. It checks AMD64 architecture, the WMMT6 AMAuth serial and known crashing hashes. If two alternatives match, add an OpenParrotPath property to client-config.json with the actual DLL location. It accepts an absolute path or a path relative to the UI folder. For example, use "OpenParrotPath": "Components/OpenParrot/x64/OpenParrot.dll" if that is the file your UI uses. Never rename the Win32 DLL.
+The verified default archive is [OpenParrotx64.zip](https://github.com/teknogods/OpenParrot/releases/tag/OpenParrotx64). Its SHA-256 is 7DA6B385B670734447FC1A56A13FB28361D517B0A4D7A56B24B2EC5C156AE5C0. If missing, setup attempts the pinned download. A complete extracted ZIP works without downloading this dependency.
 
-If the runtime is absent, setup downloads [OpenParrotx64.zip from TeknoGods](https://github.com/teknogods/OpenParrot/releases/tag/OpenParrotx64) and checks its pinned SHA-256 before use. For offline setup, place the original verified ZIP in client-setup\assets. After preflight only missing files are installed under OpenParrotx64. An unexpected archive hash or incompatible existing DLL stops setup. Repair the components in TeknoParrot and retry. The read-only checker does not download or install anything.
+See [portability and testing](PORTABILITY.md) for the supported profiles, controls, verification status and recovery steps.

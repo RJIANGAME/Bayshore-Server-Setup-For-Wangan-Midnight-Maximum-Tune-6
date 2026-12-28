@@ -37,7 +37,10 @@ try {
     $modern = Join-Path $folder 'OpenParrot64.dll'
     [IO.File]::Copy($renamed,$modern)
     Assert-OpenParrot ((Find-WmmtOpenParrot $root).Path -eq $modern) 'UI 2 should prefer cores over obsolete root files'
-    Assert-Rejected {Get-WmmtOpenParrotRepair $root $Archive} 'cores installation'
+    $plan=Resolve-WmmtRuntime $root (Find-WmmtOpenParrot $root) $Archive
+    Assert-OpenParrot ($plan.Repair.Count -eq 3) 'Must repair missing companions in cores'
+    Install-WmmtOpenParrotRepair $plan
+    Assert-OpenParrot ((Resolve-WmmtRuntime $root (Find-WmmtOpenParrot $root) $Archive).Repair.Count -eq 0) 'Repair not idempotent'
     Write-Host 'PASS verified repair, preservation, standard and nested locations, ambiguous selection, override, invalid ZIP and x86 rejection.'
 } finally {
     if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }

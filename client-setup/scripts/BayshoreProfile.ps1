@@ -23,12 +23,36 @@ function Set-WmmtKeyboard([xml]$Document) {
         foreach ($old in $button.SelectNodes('DirectInputButton|RawInputButton|XInputButton|BindName|BindNameDi|BindNameRi|BindNameXi')) {
             [void]$button.RemoveChild($old)
         }
-        foreach ($field in $key.ChildNodes) {
+        $fields=@($key.ChildNodes)
+        if($revision -eq 26){
+            $fields+=@($controls.SelectNodes("/Controls/Profile[@revision='31']/Key[@action='$($key.action)']/*[self::RawInputButton or self::BindNameRi]"))
+        }
+        foreach ($field in $fields) {
             $anchor = if ($field.LocalName -like 'BindName*') { $button.SelectSingleNode('*[starts-with(name(),"Hide")]') } else { $button.SelectSingleNode('InputMapping') }
             [void]$button.InsertBefore($Document.ImportNode($field,$true),$anchor)
         }
     }
     Write-Host "Applied WMMT6 keyboard controls for revision $revision."
+}
+
+function New-WmmtKeyboardBindings {
+    # TP2 JSON uses Windows virtual key numbers and numeric mapping IDs.
+    Add-Type -AssemblyName System.Windows.Forms
+    $map=@{Test=0;Service=1;Coin=3;'Wheel Axis Left'=27;'Wheel Axis Right'=27;Gas=29;Brake=31;
+        'Test Menu Up'=11;'Test Menu Down'=12;'Enter Switch'=5;'Gear Shift Up'=103;'Gear Shift Down'=104;
+        'Perspective Switch Button'=54;'Interuption Switch Button'=53}
+    foreach($i in 1..6){$map["Gear Shift $i"]=96+$i}
+    $controls=[xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Keyboard.xml'))
+    $buttons=foreach($key in $controls.SelectNodes("/Controls/Profile[@revision='31']/Key")){
+        $raw=$key.RawInputButton
+        if(!$map.ContainsKey($key.action)){throw "Unknown control $($key.action) in Keyboard.xml"}
+        [ordered]@{ButtonName=$key.action;InputMapping=$map[$key.action];XInputButton=$null;
+            RawInputButton=[ordered]@{DevicePath='';DeviceType=2;MouseButton=0;
+                KeyboardKey=[int][Enum]::Parse([Windows.Forms.Keys],$raw.KeyboardKey);
+                LegacyScanCode=[int]$raw.LegacyScanCode;LegacyExtended=[bool]::Parse($raw.LegacyExtended)};
+            BindName=$key.BindName;BindNameXi=$null;BindNameRi=$key.BindNameRi}
+    }
+    ConvertTo-Json -InputObject $buttons -Depth 6
 }
 
 function Set-WmmtFullHD([xml]$Document) {
@@ -57,63 +81,72 @@ function Save-WmmtProfile([xml]$Document,[string]$Path){
     }finally{if([IO.File]::Exists($temp)){[IO.File]::Delete($temp)}}
 }
 
-# Build a dedicated WMMT6 entry from this player's own saved OpenParrot profile.
-# Only known revision 26 is supported. Never change the stock TeknoParrot profile.
+# Use only the packaged schema or the selected installation's LAN profile.
 function Get-BayshoreProfilePlan([string]$Root,[string]$Client,[string]$Game) {
     $stem='WMMT6-BayshoreLAN'
     $base=Join-Path $Root "GameProfiles\$stem.xml"
     $user=Join-Path $Root "UserProfiles\$stem.xml"
     $original=Join-Path $Root 'UserProfiles\WMMT6.xml'
-    if ([IO.File]::Exists($base) -xor [IO.File]::Exists($user)) {
-        throw "Incomplete $stem profile pair. Preserve and move the partial profile before retrying."
+    $template=Join-Path $Client 'scripts\WMMT6-LAN-Template.xml'
+    if((Get-FileHash -LiteralPath $template).Hash -ne '98E820E653CD3827CF929F6D94AC96EC1A815C30D1522B58C1BDFACAEC8C9023'){
+        throw "Unexpected LAN template at $template. Extract the complete client ZIP again."
     }
-    $existing=[IO.File]::Exists($user)
-    $candidates=if($existing){ $user } else {
-        "$original.tap.bak"
-        Get-ChildItem -LiteralPath (Join-Path $Client 'backups') -Filter '*_UserProfiles_WMMT6.xml' -File -Recurse -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending | ForEach-Object FullName
+    $public=[xml][IO.File]::ReadAllText($template)
+    $public.GameProfile.ProfileName=$stem
+    $public.GameProfile.GameNameInternal='Wangan Midnight Maximum Tune 6 (Bayshore LAN)'
+    $public.GameProfile.HasTwoExecutables='false'
+    $public.GameProfile.LaunchSecondExecutableFirst='false'
+    $seed=$public.CloneNode($true)
+    foreach($path in $base,$user){
+        if(![IO.File]::Exists($path)){continue}
+        $doc=[xml][IO.File]::ReadAllText($path)
+        $p=$doc.GameProfile
+        if($p.ProfileName -ne $stem -or $p.EmulatorType -ne 'OpenParrot' -or $p.GameProfileRevision -ne '26' -or
+           $p.EmulationProfile -ne 'NamcoWmmt5' -or $p.ExecutableName -ne 'wmn6r.exe' -or $p.Is64Bit -ne 'true'){
+            throw "Expected revision 26 OpenParrot WMMT6 at $path, found $($p.EmulatorType) revision $($p.GameProfileRevision). Move the conflicting LAN entry aside and retry."
+        }
+        if($path -eq $user){$seed=$doc}
     }
-    $seed=$null
-    foreach($candidate in $candidates){
-        if(![IO.File]::Exists($candidate)){continue}
-        try{
-            $xml=[xml][IO.File]::ReadAllText($candidate)
-            $p=$xml.GameProfile
-            if($p.EmulatorType -ne 'OpenParrot' -or $p.EmulationProfile -ne 'NamcoWmmt5' -or
-                $p.GameProfileRevision -ne '26' -or $p.ExecutableName -ne 'wmn6r.exe' -or
-                $p.Is64Bit -ne 'true' -or $p.GamePath -ne $Game -or
-                $p.ProfileName -ne $(if($existing){$stem}else{'WMMT6'})){continue}
-            foreach($key in 'TerminalMode','TerminalEmulator','Banapass Connection','WhiteScreenFix','Windowed','RouterIP','AccessCode','Card ID'){
-                if($xml.SelectNodes("/GameProfile/ConfigValues/FieldInformation[FieldName='$key']/FieldValue").Count -ne 1){throw 'Incomplete profile'}
+    if(![IO.File]::Exists($user) -and [IO.File]::Exists($original)){
+        $local=[xml][IO.File]::ReadAllText($original)
+        if($local.GameProfile.ProfileName -eq 'WMMT6' -and $local.GameProfile.GameProfileRevision -in '26','31'){
+            foreach($button in $seed.SelectNodes('//JoystickButtons[ButtonName]')){
+                $mate=$local.SelectSingleNode("//JoystickButtons[ButtonName='$($button.ButtonName)']")
+                if(!$mate){continue}
+                foreach($field in $mate.SelectNodes('DirectInputButton|RawInputButton|XInputButton|BindName|BindNameDi|BindNameRi|BindNameXi')){
+                    [void]$button.AppendChild($seed.ImportNode($field,$true))
+                }
             }
-            if(!$xml.SelectSingleNode('/GameProfile/HasTwoExecutables') -or !$xml.SelectSingleNode('/GameProfile/LaunchSecondExecutableFirst')){continue}
-            $seed=$xml
-            break
-        }catch{continue}
-    }
-    if(!$seed){throw "No matching WMMT6 revision 26 OpenParrot user profile for this game. Restore your own pre-update client-setup\backups folder or WMMT6.xml.tap.bak. Stock profile unchanged."}
-    $seed.GameProfile.ProfileName=$stem
-    $seed.GameProfile.HasTwoExecutables='false'
-    $seed.GameProfile.LaunchSecondExecutableFirst='false'
-    $public=$seed.CloneNode($true)
-    foreach($key in 'GamePath','GamePath2','ExtraParameters','TestMenuExtraParameters'){
-        $n=$public.SelectSingleNode("/GameProfile/$key")
-        if($n){$n.InnerText=''}
-    }
-    foreach($key in 'AccessCode','Card ID','NetworkAdapterIP','CustomName','RouterIP'){
-        foreach($n in $public.SelectNodes("/GameProfile/ConfigValues/FieldInformation[FieldName='$key']/FieldValue")){$n.InnerText=''}
-    }
-    if($existing){
-        $check=([xml][IO.File]::ReadAllText($base)).GameProfile
-        if($check.ProfileName -ne $stem -or $check.EmulatorType -ne 'OpenParrot' -or $check.GameProfileRevision -ne '26'){
-            throw "Unexpected profile already exists at $base. No files changed."
+            foreach($field in $seed.SelectNodes('//FieldInformation')){
+                if($field.FieldName -notmatch '^(Input API|Use Keyboard/Button For Axis|Keyboard/Button Axis .+ Sensitivity)$'){continue}
+                $v=$local.SelectSingleNode("//FieldInformation[FieldName='$($field.FieldName)']/FieldValue")
+                if($v){$field.FieldValue=$v.InnerText}
+            }
         }
     }
+    foreach($key in 'GamePath','HasTwoExecutables','LaunchSecondExecutableFirst','ConfigValues','JoystickButtons'){
+        if(!$seed.SelectSingleNode("/GameProfile/$key")){throw "Missing $key in $user. Restore a compatible LAN profile."}
+    }
+    $seed.GameProfile.SelectSingleNode('GamePath').InnerText=$Game
+    $seed.GameProfile.HasTwoExecutables='false'
+    $seed.GameProfile.LaunchSecondExecutableFirst='false'
     $copies=@()
+    $bound=$seed.SelectSingleNode('//JoystickButtons[ButtonName]/*[self::DirectInputButton or self::XInputButton or self::RawInputButton]')
+    if(!$bound){Set-WmmtKeyboard $seed; Set-WmmtKeyboard $public}
     foreach($part in 'InputBindings','Metadata','GameSetup'){
         $ext=if($part -eq 'GameSetup'){'xml'}else{'json'}
         $src=Join-Path $Root "$part\WMMT6.$ext"
         $dst=Join-Path $Root "$part\$stem.$ext"
+        if($part -eq 'InputBindings' -and ![IO.File]::Exists($dst) -and !$bound -and
+           ([IO.Directory]::Exists((Join-Path $Root 'cores')) -or [IO.Directory]::Exists((Join-Path $Root $part)))){
+            $data=New-WmmtKeyboardBindings
+            if([IO.File]::Exists($src)){
+                $bindings=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($src))
+                if($bindings | Where-Object {$_.XInputButton -or $_.RawInputButton -or $_.DirectInputButton}){$data=[IO.File]::ReadAllText($src)}
+            }
+            $copies+=[pscustomobject]@{Path=$dst;Text=$data}
+            continue
+        }
         if([IO.File]::Exists($src) -and ![IO.File]::Exists($dst)){
             $data=[IO.File]::ReadAllText($src)
             if($part -eq 'Metadata'){
@@ -124,17 +157,20 @@ function Get-BayshoreProfilePlan([string]$Root,[string]$Client,[string]$Game) {
             $copies+=[pscustomobject]@{Path=$dst;Text=$data}
         }
     }
-    if(!$existing){
+    if(![IO.File]::Exists($base)){
         $copies+=[pscustomobject]@{Path=$base;Text=$public.OuterXml}
+    }
+    if(![IO.File]::Exists($user)){
         $copies+=[pscustomobject]@{Path=$user;Text=$seed.OuterXml}
     }
-    [pscustomobject]@{Base=$base;User=$user;Xml=$seed;Files=$copies;Original=$original}
+    [pscustomobject]@{Base=$base;User=$user;Xml=$seed;Public=$public;Files=$copies;Original=$original}
 }
 
 function Install-BayshoreProfilePlan($Plan){
     $created=@()
     try{
         foreach($file in $Plan.Files){
+            $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file.Path))
             $stream=[IO.File]::Open($file.Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
             try{
                 $created+=$file.Path

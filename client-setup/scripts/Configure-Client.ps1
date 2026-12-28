@@ -2,17 +2,26 @@
 param([switch]$CheckOnly,[string]$FromLauncher)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Install.Common.ps1')
+$journal=[ordered]@{}
+$report=Join-Path ([IO.Path]::GetTempPath()) ("Bayshore-Setup-"+[guid]::NewGuid().ToString('N')+'.log')
+Start-Transcript -LiteralPath $report | Out-Null
+try {
+Enter-SetupStage 'Environment' 'Use 64-bit Windows PowerShell 5.1 as administrator.'
+if(![Environment]::Is64BitProcess -or $PSVersionTable.PSVersion -lt [version]'5.1'){throw "Unsupported PowerShell $($PSVersionTable.PSVersion), process bits $([IntPtr]::Size*8)"}
 $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]::new($currentIdentity)
 if (!$CheckOnly -and -not $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Client setup must run as administrator. Right-click Configure-Client.bat and select Run as administrator.'
 }
 $clientRoot = Split-Path $PSScriptRoot -Parent
+Enter-SetupStage 'Prerequisites' 'Extract the complete package and enable Windows networking tools.'
+foreach($cmd in 'Get-NetIPAddress','Get-NetRoute','New-NetFirewallRule','Get-FileHash'){Get-Command $cmd -ErrorAction Stop | Out-Null}
 $configPath = Join-Path $clientRoot 'client-config.json'
 $assetRoot = Join-Path $clientRoot 'assets'
 
 if (-not (Test-Path -LiteralPath $configPath)) { throw "Missing $configPath" }
-$config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+$config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($FromLauncher) {
     if (!$CheckOnly) { throw 'FromLauncher is only supported with CheckOnly.' }
     $launch = Get-Content -LiteralPath $FromLauncher -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -31,6 +40,7 @@ function Require-IPv4([string]$Name, [string]$Value) {
 }
 
 . (Join-Path $clientRoot 'launcher\WMMT6-Client.Common.ps1')
+Enter-SetupStage 'Server and cabinet' 'Use the server LAN IPv4 and a different number for each player.'
 $configuredServerIp = [string]$config.ServerIp
 if ([string]::IsNullOrWhiteSpace($configuredServerIp) -or $configuredServerIp -in @('PROMPT', 'SELECT', 'AUTO')) {
     do {
@@ -89,7 +99,7 @@ function Resolve-ExecutablePath(
     if ($ConfiguredPath -and $ConfiguredPath -ne 'AUTO' -and -not $forceSelection) {
         $expanded = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($ConfiguredPath))
         $explicitFile = if (Test-Path -LiteralPath $expanded -PathType Container) { Join-Path $expanded $FileName } else { $expanded }
-        if (Test-Path -LiteralPath $explicitFile -PathType Leaf) { return $explicitFile }
+        if ((Test-Path -LiteralPath $explicitFile -PathType Leaf) -and [IO.Path]::GetFileName($explicitFile) -eq $FileName) { return $explicitFile }
         Write-Warning "$Label was not found at the configured path: $explicitFile"
     }
 
@@ -131,6 +141,7 @@ function Resolve-ExecutablePath(
     return [IO.Path]::GetFullPath($picker.FileName)
 }
 
+Enter-SetupStage 'Game' 'Choose the supported Japanese 1.03.04 wmn6r.exe.'
 $gameExe = Resolve-ExecutablePath ([string]$config.GamePath) 'WMMT6 game' 'wmn6r.exe' @(
     'WMMT6\wmn6r.exe',
     'Games\WMMT6\wmn6r.exe',
@@ -138,6 +149,7 @@ $gameExe = Resolve-ExecutablePath ([string]$config.GamePath) 'WMMT6 game' 'wmn6r
     'WMMT6\WMMT6\Wangan Midnight Maximum Tune 6 (Namco ES3)\wmn6r.exe',
     'Games\Wangan Midnight Maximum Tune 6 (Namco ES3)\wmn6r.exe'
 )
+Enter-SetupStage 'TeknoParrot' 'Choose TeknoParrotUi.exe from the installed UI.'
 $tpExe = Resolve-ExecutablePath ([string]$config.TeknoParrotPath) 'TeknoParrot' 'TeknoParrotUi.exe' @(
     'TeknoParrot\TeknoParrotUi.exe',
     'Games\TeknoParrot\TeknoParrotUi.exe',
@@ -161,6 +173,7 @@ if (!$CheckOnly -and (Get-Process -Name 'wmn6r', 'TeknoParrotUi' -ErrorAction Si
     throw 'Close WMMT6 and TeknoParrot before setup, so they cannot overwrite the new cabinet settings. No client files were changed.'
 }
 
+Enter-SetupStage 'Game validation' 'Restore the original game and AMCUS files.'
 foreach ($required in $gameExe, $tpExe, (Join-Path $amcus 'AMAuthd.exe'), (Join-Path $amcus 'AMConfig.ini'), (Join-Path $amcus 'iauthdll.dll'), (Join-Path $amcus 'MuchaBin\muchacd.exe')) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required client file is missing: $required" }
 }
@@ -171,10 +184,10 @@ if ($gameHash -notin $expectedGameHashes) {
 }
 
 . (Join-Path $PSScriptRoot 'OpenParrot.Common.ps1')
+Enter-SetupStage 'Runtime discovery' 'Check OpenParrot64.dll in the active UI directory.'
 $openParrotInfo = Find-WmmtOpenParrot $tpRoot ([string]$config.OpenParrotPath)
-if (!$openParrotInfo) {
-    $openParrotInfo = Get-WmmtOpenParrotRepair $tpRoot (Join-Path $assetRoot 'OpenParrotx64.zip')
-}
+Enter-SetupStage 'Runtime resolution' 'Use the verified archive from this client ZIP.'
+$openParrotInfo=Resolve-WmmtRuntime $tpRoot $openParrotInfo (Join-Path $assetRoot 'OpenParrotx64.zip')
 $installedOpenParrotPath = $openParrotInfo.Path
 $installedOpenParrotHash = $openParrotInfo.Hash
 $embeddedAuthSerial = $openParrotInfo.Serial
@@ -192,6 +205,7 @@ if ($driveSerial -ne $embeddedAuthSerial) {
 }
 Write-Host "Matched OpenParrot/AMAuth serial: $driveSerial"
 
+Enter-SetupStage 'Assets' 'Extract all verified files from the client ZIP.'
 $requiredClientAssets = @(
     @{ Name = 'bngrw.dll'; Hash = 'D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B'; Candidates = @((Join-Path $gameRoot 'bngrw.dll')) },
     @{ Name = 'setting.lua.gz'; Hash = '298852A70485DBBAA889739A8A360923DFE7262231AE15CCE758F56ABF8093DD'; Candidates = @((Join-Path $gameRoot 'TP\setting.lua.gz')) },
@@ -252,60 +266,29 @@ foreach ($key in @('cacfg-auth_server_url', 'cacfg-auth_server_sslverify', 'amdc
 }
 
 $preflightProfilesRoot = Join-Path $tpRoot 'GameProfiles'
-$preflightRequestedProfile = if ($config.PSObject.Properties.Name -contains 'ProfileName') { [string]$config.ProfileName } else { 'AUTO' }
-$preflightBaseProfile = $null
-if ($preflightRequestedProfile -and $preflightRequestedProfile -ne 'AUTO') {
-    $preflightRequestedFile = if ($preflightRequestedProfile.EndsWith('.xml', [StringComparison]::OrdinalIgnoreCase)) { $preflightRequestedProfile } else { "$preflightRequestedProfile.xml" }
-    $preflightCandidate = Join-Path $preflightProfilesRoot $preflightRequestedFile
-    if (Test-Path -LiteralPath $preflightCandidate -PathType Leaf) { $preflightBaseProfile = Get-Item -LiteralPath $preflightCandidate }
-    else { throw "Requested TeknoParrot profile is missing: $preflightCandidate. No client files were changed." }
-} else {
-    $preflightBaseProfile = Get-ChildItem -LiteralPath $preflightProfilesRoot -Filter '*.xml' -File |
-        Where-Object { $_.BaseName -match '(?i)(WMMT.?6|Wangan.*Maximum.*Tune.*6)' -and $_.BaseName -notmatch '(?i)(6R|6RR|Bayshore)' } |
-        Sort-Object @{ Expression = { if ($_.BaseName -ieq 'WMMT6') { 0 } else { 1 } } }, Name |
-        Select-Object -First 1
-    if (-not $preflightBaseProfile) {
-        $preflightBaseProfile = Get-ChildItem -LiteralPath $preflightProfilesRoot -Filter '*.xml' -File |
-            Where-Object {
-                $text = Get-Content -LiteralPath $_.FullName -Raw
-                $text -match '(?i)(WMMT.?6|Wangan Midnight Maximum Tune 6)' -and $text -notmatch '(?i)(WMMT.?6R|Maximum Tune 6R)'
-            } |
-            Select-Object -First 1
-    }
-    if (-not $preflightBaseProfile) { throw 'Could not find a WMMT6 TeknoParrot profile. No client files were changed.' }
+if($config.ProfileName -and $config.ProfileName -notin 'AUTO','WMMT6','WMMT6.xml','WMMT6-BayshoreLAN','WMMT6-BayshoreLAN.xml'){
+    throw "Unsupported profile $($config.ProfileName). Set ProfileName to AUTO for WMMT6."
 }
-
-$preflightUserProfile = Join-Path (Join-Path $tpRoot 'UserProfiles') $preflightBaseProfile.Name
-if (-not (Test-Path -LiteralPath $preflightUserProfile -PathType Leaf)) {
-    throw "TeknoParrot user profile is missing: $preflightUserProfile. Configure WMMT6 once in TeknoParrot, then run setup again. No client files were changed."
+Enter-SetupStage 'Profile discovery' 'Install the WMMT6 XML game definition through TeknoParrot.'
+$stockPath=Join-Path $preflightProfilesRoot 'WMMT6.xml'
+$stock=([xml][IO.File]::ReadAllText($stockPath)).GameProfile
+if(($stock.ProfileName -and $stock.ProfileName -ne 'WMMT6') -or $stock.GameProfileRevision -notin '26','31' -or $stock.ExecutableName -ne 'wmn6r.exe'){
+    throw "Expected WMMT6 revision 26 or 31 for wmn6r.exe at $stockPath. Found $($stock.ProfileName) revision $($stock.GameProfileRevision) for $($stock.ExecutableName)."
 }
-$preflightProfileXml = [xml](Get-Content -LiteralPath $preflightUserProfile -Raw)
-$baseRuntime = ([xml][IO.File]::ReadAllText($preflightBaseProfile.FullName)).GameProfile.EmulatorType
-$lanPlan = $null
 . (Join-Path $PSScriptRoot 'BayshoreProfile.ps1')
-Set-WmmtFullHD $preflightProfileXml
-if ($baseRuntime -eq 'TeknoParrot' -or $preflightProfileXml.GameProfile.EmulatorType -eq 'TeknoParrot') {
-    if ($preflightBaseProfile.Name -ne 'WMMT6.xml') { throw 'Choose the standard WMMT6 profile for Bayshore setup.' }
-    $lanPlan = Get-BayshoreProfilePlan $tpRoot $clientRoot $gameExe
-    Set-WmmtKeyboard $preflightProfileXml
-    Write-Host 'Using a dedicated Bayshore LAN profile. Setup applies keyboard controls and resolution to both profiles.'
+Enter-SetupStage 'User profile' 'Check the LAN template and any existing LAN profile.'
+$lanPlan=Get-BayshoreProfilePlan $tpRoot $clientRoot $gameExe
+Set-WmmtFullHD $lanPlan.Xml
+Enter-SetupStage 'Controls' 'Use the Bayshore LAN entry for local controller configuration.'
+if(!$lanPlan.Xml.SelectSingleNode('//JoystickButtons[ButtonName]/*[self::DirectInputButton or self::XInputButton or self::RawInputButton]')){
+    throw "No controller or keyboard bindings generated for $($lanPlan.User). Check Keyboard.xml."
 }
-if (-not $preflightProfileXml.SelectSingleNode('/GameProfile/GamePath') -or
-    -not $preflightProfileXml.SelectSingleNode('/GameProfile/ConfigValues')) {
-    throw 'Profile missing GamePath or ConfigValues. Save the WMMT6 profile in TeknoParrot first.'
+Write-Host 'LAN input bindings present. Edit controls in the Bayshore LAN entry.'
+foreach($file in $lanPlan.Files){
+    if($file.Path -eq $lanPlan.Base){$file.Text=$lanPlan.Public.OuterXml}
+    if($file.Path -eq $lanPlan.User){$file.Text=$lanPlan.Xml.OuterXml}
 }
-$preflightProfileTexts = @(
-    [IO.File]::ReadAllText($preflightBaseProfile.FullName),
-    [IO.File]::ReadAllText($preflightUserProfile)
-)
-foreach ($profileText in $preflightProfileTexts) {
-    foreach ($fieldName in @('HasTwoExecutables', 'LaunchSecondExecutableFirst')) {
-        if (-not [regex]::IsMatch($profileText, "(?is)<$fieldName>\s*(true|false)\s*</$fieldName>")) {
-            throw "TeknoParrot profile lacks required launch field '$fieldName'. No client files were changed."
-        }
-    }
-}
-
+Enter-SetupStage 'Identity and prerequisites' 'Check card.ini and install VC++ 2010 SP1 x64 if missing.'
 $manualPath = Join-Path $gameRoot 'card.ini'
 $manualPair = $null
 if (Test-Path -LiteralPath "$manualPath.tap-live.bak") {
@@ -352,296 +335,10 @@ if ($CheckOnly) {
     return
 }
 Write-Host 'Complete client preflight passed. Applying configuration...' -ForegroundColor Green
-Install-WmmtOpenParrotRepair $openParrotInfo
-if ($lanPlan) {
-    Install-BayshoreProfilePlan $lanPlan
-    $preflightBaseProfile = Get-Item -LiteralPath $lanPlan.Base
-    $preflightUserProfile = $lanPlan.User
-}
+. (Join-Path $PSScriptRoot 'Install-Files.ps1')
+Test-InstalledCabinet
 
-$backupRoot = Join-Path $clientRoot ("backups\{0}" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
-New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
-$backupNumber = 0
-
-function Backup-File([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
-    $script:backupNumber++
-    $safeName = ($Path -replace '^[A-Za-z]:', '') -replace '[\\/:*?"<>|]', '_'
-    Copy-Item -LiteralPath $Path -Destination (Join-Path $backupRoot ("{0:D3}_{1}" -f $script:backupNumber, $safeName)) -Force
-}
-
-function New-RandomDigits([int]$Count) {
-    $bytes = [byte[]]::new($Count)
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    return -join ($bytes | ForEach-Object { ($_ % 10).ToString() })
-}
-
-function New-RandomHex([int]$ByteCount) {
-    $bytes = [byte[]]::new($ByteCount)
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    return -join ($bytes | ForEach-Object { $_.ToString('X2') })
-}
-
-function Install-VerifiedAsset([string]$Name, [string]$Destination, [string]$ExpectedHash) {
-    $source = [string]$resolvedClientAssets[$Name]
-    if (-not $source -or -not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Resolved client asset is missing: $Name" }
-    $actual = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-    if ($actual -ne $ExpectedHash) { throw "Resolved client asset hash mismatch: $Name" }
-    if ([IO.Path]::GetFullPath($source) -eq [IO.Path]::GetFullPath($Destination)) {
-        Write-Host "Existing destination is already verified: $Destination"
-        return
-    }
-    Backup-File $Destination
-    New-Item -ItemType Directory -Force -Path (Split-Path $Destination -Parent) | Out-Null
-    Copy-Item -LiteralPath $source -Destination $Destination -Force
-}
-
-$readerPath = Join-Path $gameRoot 'bngrw.dll'
-$readerBackup = "$readerPath.before-banatap"
-if ((Test-Path -LiteralPath $readerPath -PathType Leaf) -and
-    !(Test-Path -LiteralPath $readerBackup) -and
-    (Get-FileHash -LiteralPath $readerPath).Hash -eq '1B4222AA81F55E020CEDFF1A254A32F5F6F7B0CE5D67D88E71134C52F3941E74') {
-    [IO.File]::Copy($readerPath, $readerBackup, $false)
-}
-Install-VerifiedAsset 'bngrw.dll' $readerPath 'D5810791A14D3DA64EBCC186D81DE7574FDBF67E89EBBFE225F65D941507627B'
-Write-Host 'BanaTap for WMMT6 1.03.04 installed.'
-Backup-File $gameSettingsPath
-New-Item -ItemType Directory -Force -Path (Split-Path $gameSettingsPath -Parent) | Out-Null
-[IO.File]::WriteAllBytes($gameSettingsPath, $configuredGameSettings)
-Write-Host "Game Service cabinet number: $cabinetId (mPcbId=$($cabinetId - 1)); existing calibration and service settings preserved."
-
-foreach ($target in @(
-    (Join-Path $gameRoot 'data_jp\network\certs\terminal-cert_v388.pem'),
-    (Join-Path $gameRoot 'data_jp\network\certs\v388-ca-cert.pem')
-)) {
-    Install-VerifiedAsset 'server_wangan.crt' $target 'D3A67BD19DCE52D8062EA5D83A555311B25DD675010B6E7B49D60FA42AB6E377'
-}
-$keyTarget = Join-Path $gameRoot 'data_jp\network\private\terminal-key_v388.pem'
-Install-VerifiedAsset 'server_wangan.key' $keyTarget '56ABEB63F00A04D54D709253E5F0F13B35ED72D4C41262A0A40F8D8BEF557C2B'
-
-$encoding = [Text.Encoding]::GetEncoding(932)
-$amConfigPath = Join-Path $amcus 'AMConfig.ini'
-Backup-File $amConfigPath
-$amConfig = [IO.File]::ReadAllText($amConfigPath, $encoding)
-$replacements = @{
-    'cacfg-auth_server_url' = "https://$($config.ServerIp):10082/"
-    'cacfg-auth_server_sslverify' = '0'
-    'amdcfg-writableConfig' = (Join-Path $amcus 'WritableConfig.ini')
-    'dtcfg-dl_image_path' = (Join-Path $amcus 'dl_image')
-}
-foreach ($item in $replacements.GetEnumerator()) {
-    $pattern = '(?m)^' + [regex]::Escape($item.Key) + '=.*$'
-    if (-not [regex]::IsMatch($amConfig, $pattern)) { throw "AMConfig.ini lacks $($item.Key)." }
-    $amConfig = [regex]::Replace($amConfig, $pattern, ($item.Key + '=' + $item.Value))
-}
-[IO.File]::WriteAllText($amConfigPath, $amConfig, $encoding)
-
-# Apply exactly the profile validated before the first write.
-$gameProfilesRoot = $preflightProfilesRoot
-$baseProfile = $preflightBaseProfile
-$profilePath = $preflightUserProfile
-if (-not (Test-Path -LiteralPath $profilePath -PathType Leaf)) { throw "TeknoParrot user profile disappeared during setup: $profilePath" }
-
-$identityPath = Join-Path $clientRoot 'generated-client-identity.json'
-$cardPath = Join-Path $gameRoot 'card.ini'
-$identity = $null
-if (Test-Path -LiteralPath $identityPath -PathType Leaf) {
-    $identity = Get-Content -LiteralPath $identityPath -Raw | ConvertFrom-Json
-    if ($manualPair -and ($identity.AccessCode -ne $manualPair.AccessCode -or $identity.CardId -ne $manualPair.CardId)) {
-        Backup-File $identityPath
-        $identity.AccessCode = $manualPair.AccessCode
-        $identity.CardId = $manualPair.CardId
-        Write-Host 'Kept the manual card from card.ini and updated the saved cabinet identity.'
-    }
-} else {
-    $accessCode = $null
-    $cardId = $null
-    if (Test-Path -LiteralPath $cardPath -PathType Leaf) {
-        $existingCard = Get-Content -LiteralPath $cardPath -Raw
-        $accessMatch = [regex]::Match($existingCard, '(?im)^\s*accessCode\s*=\s*(\d{20})\s*$')
-        $cardMatch = [regex]::Match($existingCard, '(?im)^\s*chipId\s*=\s*([0-9A-F]{32})\s*$')
-        if ($accessMatch.Success -and $cardMatch.Success) {
-            $accessCode = $accessMatch.Groups[1].Value
-            $cardId = $cardMatch.Groups[1].Value.ToUpperInvariant()
-        }
-    }
-    if (-not $accessCode -or -not $cardId) {
-        $accessCode = New-RandomDigits 20
-        $cardId = New-RandomHex 16
-    }
-    $identity = [pscustomobject][ordered]@{
-        AccessCode = $accessCode
-        CardId = $cardId
-        DriveSerial = $driveSerial
-        CabinetId = $cabinetId
-        ProfileFile = $baseProfile.Name
-    }
-    [IO.File]::WriteAllText($identityPath, ($identity | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-}
-
-if ([string]$identity.AccessCode -notmatch '^\d{20}$') { throw "Invalid AccessCode in $identityPath" }
-if ([string]$identity.CardId -notmatch '^[0-9A-Fa-f]{32}$') { throw "Invalid CardId in $identityPath" }
-if ($identity.PSObject.Properties.Name -contains 'DriveSerial') {
-    $identity.DriveSerial = $driveSerial
-} else {
-    $identity | Add-Member -NotePropertyName DriveSerial -NotePropertyValue $driveSerial
-}
-if ($identity.PSObject.Properties.Name -contains 'CabinetId') {
-    $identity.CabinetId = $cabinetId
-} else {
-    $identity | Add-Member -NotePropertyName CabinetId -NotePropertyValue $cabinetId
-}
-
-Backup-File $cardPath
-[IO.File]::WriteAllText($cardPath, "[card]`r`naccessCode=$($identity.AccessCode)`r`nchipId=$($identity.CardId.ToUpperInvariant())`r`n", [Text.UTF8Encoding]::new($false))
-
-$writablePath = Join-Path $amcus 'WritableConfig.ini'
-Backup-File $writablePath
-[IO.File]::WriteAllText($writablePath, "[RuntimeConfig]`r`nmode=`r`nnetID=$cabinetId`r`nserialID=$($identity.DriveSerial)`r`n", [Text.UTF8Encoding]::new($false))
-
-# The launcher starts AMAuth externally. Configure only the chosen OpenParrot entry.
-Backup-File $profilePath
-[xml]$profileXml = Get-Content -LiteralPath $profilePath -Raw
-
-$gamePathNode = $profileXml.SelectSingleNode('/GameProfile/GamePath')
-if (-not $gamePathNode) { throw "Profile lacks GamePath: $profilePath" }
-$gamePathNode.InnerText = $gameExe
-
-foreach ($fieldName in @('HasTwoExecutables', 'LaunchSecondExecutableFirst')) {
-    $node = $profileXml.SelectSingleNode("/GameProfile/$fieldName")
-    if (-not $node) { throw "Profile lacks required launch field '$fieldName': $profilePath" }
-    $node.InnerText = 'false'
-}
-
-function Set-TeknoParrotField([string]$Name, [string]$Value, [string]$Category = 'General') {
-    $node = @($profileXml.GameProfile.ConfigValues.FieldInformation) |
-        Where-Object { [string]$_.FieldName -eq $Name } |
-        Select-Object -First 1
-    if ($node) {
-        $node.FieldValue = $Value
-        return
-    }
-
-    $node = $profileXml.CreateElement('FieldInformation')
-    $properties = [ordered]@{
-        CategoryName = $Category
-        FieldName = $Name
-        FieldValue = $Value
-        FieldType = 'Text'
-        FieldMin = '0'
-        FieldMax = '0'
-        FieldStep = '0'
-    }
-    foreach ($item in $properties.GetEnumerator()) {
-        $element = $profileXml.CreateElement($item.Key)
-        $element.InnerText = [string]$item.Value
-        [void]$node.AppendChild($element)
-    }
-    [void]$profileXml.GameProfile.ConfigValues.AppendChild($node)
-}
-
-Set-TeknoParrotField 'TerminalMode' '0'
-Set-TeknoParrotField 'TerminalEmulator' '1'
-Set-TeknoParrotField 'Banapass Connection' '1'
-Set-TeknoParrotField 'WhiteScreenFix' '1'
-Set-TeknoParrotField 'Windowed' '1'
-Set-TeknoParrotField 'NetworkAdapterIP' ([string]$config.AdapterIp)
-Set-TeknoParrotField 'RouterIP' ([string]$config.RouterIp) 'Network'
-Set-TeknoParrotField 'AccessCode' ([string]$identity.AccessCode) 'Banapass'
-Set-TeknoParrotField 'Card ID' ([string]$identity.CardId.ToUpperInvariant()) 'Banapass'
-
-Set-WmmtFullHD $profileXml
-Set-WmmtKeyboard $profileXml
-Save-WmmtProfile $profileXml $profilePath
-if ($lanPlan) {
-    Backup-File $lanPlan.Original
-    Save-WmmtProfile $preflightProfileXml $lanPlan.Original
-}
-Write-Host 'Custom resolution configured: 1920 x 1080. Windows display mode unchanged.'
-
-# Remove only the obsolete filenames generated by client setup v1.2/v1.3.
-# Each file is copied into this run's timestamped backup before removal.
-foreach ($obsoleteProfile in @(
-    (Join-Path $gameProfilesRoot "$($baseProfile.BaseName)-Bayshore.xml"),
-    (Join-Path (Join-Path $tpRoot 'UserProfiles') "$($baseProfile.BaseName)-Bayshore.xml")
-)) {
-    if (Test-Path -LiteralPath $obsoleteProfile -PathType Leaf) {
-        Backup-File $obsoleteProfile
-        Remove-Item -LiteralPath $obsoleteProfile -Force
-    }
-}
-
-$identity.ProfileFile = $baseProfile.Name
-[IO.File]::WriteAllText($identityPath, ($identity | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-
-# Install the coordinated launcher. It starts AMAuth directly, lets TeknoParrot
-# launch/inject only wmn6r.exe, then applies a centered 16:9 borderless window
-# with black bars when the monitor is not 16:9. It never changes display mode.
-$safeLauncherBat = Join-Path $tpRoot 'WMMT6-Launch.bat'
-$safeLauncherScript = Join-Path $tpRoot 'WMMT6-Launch.ps1'
-$safeLauncherConfig = Join-Path $tpRoot 'WMMT6-Launch.json'
-$safeLauncherCommon = Join-Path $tpRoot 'WMMT6-Client.Common.ps1'
-foreach ($target in $safeLauncherBat, $safeLauncherScript, $safeLauncherConfig, $safeLauncherCommon) { Backup-File $target }
-Copy-Item -LiteralPath (Join-Path $launcherSourceRoot 'WMMT6-Launch.bat') -Destination $safeLauncherBat -Force
-Copy-Item -LiteralPath (Join-Path $launcherSourceRoot 'WMMT6-Launch.ps1') -Destination $safeLauncherScript -Force
-Copy-Item -LiteralPath (Join-Path $launcherSourceRoot 'WMMT6-Client.Common.ps1') -Destination $safeLauncherCommon -Force
-$tapSource = Join-Path $clientRoot 'BayshoreTap'
-if (Test-Path -LiteralPath (Join-Path $tapSource 'BayshoreTap.exe') -PathType Leaf) {
-    $tapFolder = Join-Path $tpRoot 'BayshoreTap'
-    New-Item -ItemType Directory -Force -Path $tapFolder | Out-Null
-    foreach ($file in 'BayshoreTap.exe','BayshoreTap.apk','README.md') {
-        $from = Join-Path $tapSource $file
-        $to = Join-Path $tapFolder $file
-        if (!(Test-Path -LiteralPath $from -PathType Leaf)) { continue }
-        if ((Test-Path -LiteralPath $to) -and (Get-FileHash $from).Hash -eq (Get-FileHash $to).Hash) { continue }
-        try {
-            Backup-File $to
-            Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop
-        } catch { Write-Warning "Close Bayshore Tap and retry the optional reader update for $file." }
-    }
-}
-$safeLauncherSettings = [ordered]@{
-    GameExecutable = $gameExe
-    AuthExecutable = (Join-Path $amcus 'AMAuthd.exe')
-    MuchaExecutable = (Join-Path $amcus 'MuchaBin\muchacd.exe')
-    ProfileFile = $baseProfile.Name
-    AdapterIp = $config.AdapterIp
-    CabinetId = $cabinetId
-    ServerUri = "https://$($config.ServerIp):9002"
-    OpenParrotPath = $installedOpenParrotPath
-    OpenParrotSha256 = $installedOpenParrotHash
-    WifiSession = $true
-    AspectWidth = 16
-    AspectHeight = 9
-}
-[IO.File]::WriteAllText($safeLauncherConfig, ($safeLauncherSettings | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-
-# Retire the old independent window/resolution helper. Borderless mode is now
-# integrated into WMMT6-Launch.bat so only one launcher owns AMAuth and the game.
-foreach ($obsoleteLauncher in 'WMMT6-Borderless.bat', 'WMMT6-Borderless.ps1', 'WMMT6-Borderless.json') {
-    $obsoletePath = Join-Path $tpRoot $obsoleteLauncher
-    if (Test-Path -LiteralPath $obsoletePath -PathType Leaf) {
-        Backup-File $obsoletePath
-        Remove-Item -LiteralPath $obsoletePath -Force
-    }
-}
-
-if ($maxiExe) {
-    $maxiConfigPath = Join-Path (Split-Path $maxiExe -Parent) 'config.json'
-    Backup-File $maxiConfigPath
-    $maxiConfig = [ordered]@{
-        adapter = $config.AdapterIp; online_mode = '1'; server_uri = "https://$($config.ServerIp):9002"
-        software_revision = '10304'; event_mode = '0'; event_mode_count = '4'; event_double = '0'
-        event_2on2 = '0'; event_serial = '0000000000'; freeplay = '0'; version = '100'
-        feature_year = '2018'; feature_month = '12'; feature_pluses = '0'; feature_release_at = '0'
-        packet_interval = '120'; adapter_ip = $config.AdapterIp; coin_chute = 1; buycard_cost = 8
-        game_cost = 1; continue_cost = 1; fullcourse_cost = 4
-    }
-    [IO.File]::WriteAllText($maxiConfigPath, ($maxiConfig | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-}
-
+Enter-SetupStage 'Windows networking' 'Check hosts, routes and firewall permissions, then rerun setup.'
 $hostsPath = Join-Path $env:WINDIR 'System32\drivers\etc\hosts'
 Backup-File $hostsPath
 $hosts = @(Get-WmmtHostsLines ([IO.File]::ReadAllLines($hostsPath)) $config.ServerIp)
@@ -657,6 +354,7 @@ foreach ($entry in $firewallEntries) {
     New-NetFirewallRule -DisplayName $entry.Name -Direction Inbound -Action Allow -Program $entry.Program -RemoteAddress LocalSubnet -Profile Any | Out-Null
 }
 
+Enter-SetupStage 'AMAuth registration' 'Install VC++ 2010 SP1 x64 and check registry permissions.'
 $regsvr32 = Join-Path $env:WINDIR 'System32\regsvr32.exe'
 $regArguments = '/s "' + $iauthDll.Replace('"', '""') + '"'
 $regProcess = Start-Process -FilePath $regsvr32 -ArgumentList $regArguments -WorkingDirectory $amcus `
@@ -665,7 +363,7 @@ if ($regProcess.ExitCode -ne 0) {
     $registeredIauthPath = $null
     $iauthClsidPath = 'Registry::HKEY_CLASSES_ROOT\CLSID\{045A5150-D2B3-4590-A38B-C1158678E1AC}\InProcServer32'
     try { $registeredIauthPath = [string](Get-Item -LiteralPath $iauthClsidPath -ErrorAction Stop).GetValue('') }
-    catch { }
+    catch { Write-Warning $_.Exception.Message }
     $compatibleRegistration = $false
     if ($registeredIauthPath -and (Test-Path -LiteralPath $registeredIauthPath -PathType Leaf)) {
         $selectedIauthHash = (Get-FileHash -LiteralPath $iauthDll -Algorithm SHA256).Hash
@@ -680,13 +378,16 @@ if ($regProcess.ExitCode -ne 0) {
 }
 
 Write-Host ''
+Enter-SetupStage 'Post-install validation' 'Review installed files and rerun setup after correcting any mismatch.'
+Test-InstalledCabinet
+Backup-File (Join-Path $clientRoot 'player-local.json')
 $local = [ordered]@{ AdapterIp = $adapterIp; ServerIp = $serverIp; CabinetId = $cabinetId; Launcher = $safeLauncherBat }
 [IO.File]::WriteAllText((Join-Path $clientRoot 'player-local.json'), ($local | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
 Write-Host "Cabinet $cabinetId - add $adapterIp to the server relay for Wi-Fi."
 Write-Host 'WMMT6 client configuration completed successfully.' -ForegroundColor Green
 Write-Host "Backups: $backupRoot"
 Write-Host "Server: https://$($config.ServerIp):9002"
-Write-Host "TeknoParrot profile (configured in place): $profilePath"
+Write-Host "Configure controls in Wangan Midnight Maximum Tune 6 (Bayshore LAN): $profilePath"
 Write-Host "Aspect-preserving borderless launcher: $safeLauncherBat"
 Write-Host 'White Screen Fix and Windowed mode enabled'
 Write-Host 'Borderless mode: centered 16:9 with black bars; display resolution is unchanged'
@@ -694,3 +395,20 @@ Write-Host "Client identity: $identityPath"
 Write-Host "Cabinet number: $cabinetId (game mPcbId=$($cabinetId - 1), AMAuth netID=$cabinetId)"
 Write-Host "Matched AMAuth serial: $driveSerial"
 if (-not $maxiExe) { Write-Host 'MaxiTerminal: server-side venue service; nothing is installed on this client' }
+
+} catch {
+    $reason=$_.Exception.Message
+    if($journal.Count){
+        Write-Warning "Restoring tracked files. Check firewall, routes and COM registration separately. Journal: $backupRoot"
+        Undo-SetupFiles
+    }
+    Write-Warning "[$stage] $reason Next step: $action"
+    $summary=$report+'.summary.txt'
+    $clean=$reason.Replace($env:USERPROFILE,'<user>') -replace '(?i)\b([0-9a-f]{32}|\d{20})\b','<redacted>'
+    [IO.File]::WriteAllLines($summary,@("Stage: $stage","Failure: $clean","Action: $action"))
+    Write-Host "Failure summary: $summary"
+    throw
+} finally {
+    Write-Host "[Diagnostics] Review before sharing: $report"
+    Stop-Transcript | Out-Null
+}
