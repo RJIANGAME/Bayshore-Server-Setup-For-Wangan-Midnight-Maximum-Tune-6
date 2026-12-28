@@ -4,7 +4,7 @@ Open **START-PLAYER.bat** one folder up. Use 1 for setup, 2 to play, 3 for relay
 
 This folder configures a legally obtained Japanese WMMT6 1.03.04 client to use a separate Project Asakura Bayshore server. The client computer does not need Node.js, PostgreSQL, or a full Bayshore server checkout.
 
-Use the **1.8.11 client ZIP**. Extract it separately on each PC, close the game, and run `Configure-Client.bat` as administrator. Choose different cabinet numbers (1, 2, 3, or 4), then launch with `WMMT6-Launch.bat` beside TeknoParrot. Users upgrading from 1.7 or earlier must rerun setup on each PC.
+Use the **1.8.12 client ZIP**. Extract it separately on each PC, close the game, and run `Configure-Client.bat` as administrator. Choose different cabinet numbers (1, 2, 3, or 4), then launch with `WMMT6-Launch.bat` beside TeknoParrot. Users upgrading from 1.7 or earlier must rerun setup on each PC.
 
 v1.7.0 fixes the cabinet selector: selection 1 writes game `mPcbId=0`, selection 2 writes `mPcbId=1`, and so on. Previous packages only changed AMAuth `netID`, leaving every game at cabinet 2. Setup now changes both and preserves existing calibration, credits, audio, and other Service settings. Esc closes the game normally without the CMD launch-failed message; native crashes remain failures with diagnostics.
 
@@ -102,3 +102,9 @@ Use Check-OpenParrot.bat to inspect the runtime. Option 1 verifies the pinned ar
 The verified default archive is [OpenParrotx64.zip](https://github.com/teknogods/OpenParrot/releases/tag/OpenParrotx64). Its SHA-256 is 7DA6B385B670734447FC1A56A13FB28361D517B0A4D7A56B24B2EC5C156AE5C0. If missing, setup attempts the pinned download. A complete extracted ZIP works without downloading this dependency.
 
 See [portability and testing](PORTABILITY.md) for the supported profiles, controls, verification status and recovery steps.
+
+### Player input and USB checks
+
+Close WMMT6 and TeknoParrot. For an existing LAN profile, run START-PLAYER.bat and choose **A** to reset just the two test-menu arrow bindings. Select the main TeknoParrotUi.exe. The tool backs up the affected LAN files. Steering remains A/D.
+
+For **Waiting for Windows**, install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on Windows and put the platform-tools directory on PATH. Connect one unlocked phone, approve USB debugging, open Bayshore Tap and select **9**. A successful check disconnects automatically. Start **2** and keep the phone app open. Option **8** installs the APK only. The yellow Banapassport unavailable warning can still block play even when USB passes.

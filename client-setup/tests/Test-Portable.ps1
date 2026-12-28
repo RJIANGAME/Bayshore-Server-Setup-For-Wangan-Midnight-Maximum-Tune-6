@@ -37,6 +37,8 @@ try {
         }
         Set-WmmtFullHD $plan.Xml
         if($plan.Xml.SelectNodes('//DirectInputButton').Count -ne 20 -or $plan.Xml.SelectNodes('//RawInputButton').Count -ne 20){throw 'Incomplete controls'}
+        if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']/DirectInputButton/Button").InnerText -ne '247'){throw 'Wrong Up mapping'}
+        if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Down']/RawInputButton/KeyboardKey").InnerText -ne 'Down'){throw 'Wrong Down mapping'}
         $plan.Xml.SelectSingleNode('//DirectInputButton/JoystickGuid').InnerText='local-controller'
         Save-WmmtProfile $plan.Xml $plan.User
         [IO.File]::Delete($plan.Base)

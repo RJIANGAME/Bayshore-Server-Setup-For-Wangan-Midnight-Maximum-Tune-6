@@ -15,9 +15,13 @@ echo  5  Check ping to another player
 echo  6  Game settings in English
 echo  7  Export private 3D garage pack for the server
 echo  8  Install Android NFC reader over USB (optional)
+echo  9  Check phone USB connection (game closed)
+echo  A  Reset LAN test menu Up and Down to arrow keys
 echo  Q  Quit
-choice /c 12345678Q /n /m "Select: "
-if errorlevel 9 exit /b
+choice /c 123456789AQ /n /m "Select: "
+if errorlevel 11 exit /b
+if errorlevel 10 goto arrows
+if errorlevel 9 goto usb
 if errorlevel 8 goto tap
 if errorlevel 7 goto exportgarage
 if errorlevel 6 goto settings
@@ -26,6 +30,14 @@ if errorlevel 4 goto peers
 if errorlevel 3 goto relay
 if errorlevel 2 goto play
 call Configure-Client.bat
+goto menu
+:usb
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\USB.ps1"
+pause
+goto menu
+:arrows
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\Arrows.ps1"
+pause
 goto menu
 :tap
 set "adb=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"

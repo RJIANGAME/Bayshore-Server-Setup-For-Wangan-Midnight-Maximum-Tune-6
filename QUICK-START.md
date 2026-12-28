@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | client 1.8.11, server 1.8.10
+# Bayshore WMMT6 LAN setup | client 1.8.12, server 1.8.12
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -83,3 +83,9 @@ The server needs no game installation. Keep the pack private.
 ## Fresh player PCs
 
 Close TeknoParrot, run player option 1 and select the local game and UI. No saved user profile or XML backup is required. Leave the stock game entry alone. To change controls, open Wangan Midnight Maximum Tune 6 (Bayshore LAN) in TeknoParrot, save the controls and exit the UI. Play with option 2. See client-setup/PORTABILITY.md for diagnostics and acceptance checks.
+
+### Player input and USB checks
+
+Close WMMT6 and TeknoParrot. For an existing LAN profile, run START-PLAYER.bat and choose **A** to reset just the two test-menu arrow bindings. Select the main TeknoParrotUi.exe. The tool backs up the affected LAN files. Steering remains A/D.
+
+For **Waiting for Windows**, install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) on Windows and put the platform-tools directory on PATH. Connect one unlocked phone, approve USB debugging, open Bayshore Tap and select **9**. A successful check disconnects automatically. Start **2** and keep the phone app open. Option **8** installs the APK only. The yellow Banapassport unavailable warning can still block play even when USB passes.
