@@ -335,7 +335,7 @@
     </Key>
     <Key action="Test Menu Up">
       <DirectInputButton>
-        <Button>247</Button>
+        <Button>168</Button>
         <IsAxis>false</IsAxis>
         <IsAxisMinus>false</IsAxisMinus>
         <IsFullAxis>false</IsFullAxis>
@@ -348,7 +348,7 @@
     </Key>
     <Key action="Test Menu Down">
       <DirectInputButton>
-        <Button>255</Button>
+        <Button>173</Button>
         <IsAxis>false</IsAxis>
         <IsAxisMinus>false</IsAxisMinus>
         <IsFullAxis>false</IsFullAxis>

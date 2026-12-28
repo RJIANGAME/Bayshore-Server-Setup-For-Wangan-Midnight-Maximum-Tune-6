@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WMMT6-Client.Common.ps1')
+$peerProbe=$null
 $tapAgent = $null
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -472,6 +473,13 @@ try {
     $multicastIp = Repair-WmmtMulticastRoute $adapterIp ([uri]$serverUri).Host
     Write-LaunchLog "Cabinet=$($config.CabinetId) Multicast=$multicastIp Service=$serviceIp"
 
+    $serviceFile=Join-Path (Split-Path $gameExe) 'TP\setting.lua.gz'
+    $settings=Read-WmmtSettings ([IO.File]::ReadAllBytes($serviceFile))
+    $pcb=[regex]::Match($settings,'(?m)^\s*mPcbId\s*=\s*(\d+)')
+    if(!$pcb.Success -or [int]$pcb.Groups[1].Value -ne ([int]$config.CabinetId-1)){
+        throw "Game PCB ID '$($pcb.Groups[1].Value)' disagrees with cabinet $($config.CabinetId). Run option 1 with a unique cabinet number."
+    }
+    Write-LaunchLog "Game PCB ID=$($pcb.Groups[1].Value). Input API=$(Get-ProfileValue 'Input API')."
     $registered = Register-WmmtRelay ([uri]$serverUri).Host
     Write-LaunchLog "Automatic relay registration: $registered (older servers use manual relay or multicast)."
     $renew = [datetime]::UtcNow.AddSeconds(30)
@@ -540,8 +548,18 @@ try {
             Write-LaunchLog "Card reader loaded from $($cardModule.FileName) SHA256=$((Get-FileHash -LiteralPath $cardModule.FileName).Hash)"
         } else { Write-LaunchLog 'Card reader module not yet visible.' }
     } catch { Write-LaunchLog 'Card reader module check unavailable.' }
+    try{$peerProbe=Start-CabinetProbe $adapterIp $terminalAddress $config.CabinetId}
+    catch{Write-LaunchLog "Peer diagnostic unavailable: $($_.Exception.Message)"}
     Write-LaunchLog 'Waiting for wmn6r.exe to exit.'
     while (-not $game.HasExited) {
+        if($peerProbe){
+            try{Update-CabinetProbe $peerProbe}
+            catch{
+                Write-LaunchLog "Peer diagnostic stopped: $($_.Exception.Message)"
+                Stop-CabinetProbe $peerProbe
+                $peerProbe=$null
+            }
+        }
         if ([datetime]::UtcNow -ge $renew) {
             $null = Register-WmmtRelay ([uri]$serverUri).Host
             $renew = [datetime]::UtcNow.AddSeconds(30)
@@ -601,6 +619,7 @@ finally {
         if (!$tapAgent.WaitForExit(10000)) { Write-LaunchLog 'USB reader still cleaning up.' }
         elseif ($tapAgent.ExitCode -ne 0) { Write-LaunchLog "USB reader exited with code $($tapAgent.ExitCode)." }
     }
+    Stop-CabinetProbe $peerProbe
     Stop-WmmtWifiSession $wifiSession
     [WmmtExitMonitor]::Stop()
     Stop-BorderlessSession $borderlessState

@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | client 1.8.13, server 1.8.13
+# Bayshore WMMT6 LAN setup | client 1.8.14, server 1.8.14
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -85,6 +85,8 @@ The server needs no game installation. Keep the pack private.
 Close TeknoParrot, run player option 1 and select the local game and UI. No saved user profile or XML backup is required. Leave the stock game entry alone. To change controls, open Wangan Midnight Maximum Tune 6 (Bayshore LAN) in TeknoParrot, save the controls and exit the UI. Play with option 2. See client-setup/PORTABILITY.md for diagnostics and acceptance checks.
 
 ### Player input and USB checks
+
+**Upgrading from 1.8.13** — run option 1 on both PCs. This replaces the two out-of-range DirectInput keyboard mappings. Use different cabinet numbers. Option 2 checks the game PCB ID and logs peer multicast on diagnostic UDP 50766. After 30 seconds with both players running, compare WMMT6-Launch-Logs on both PCs. A peer message confirms one direction of diagnostic traffic only. If peers are missing, check the Wi-Fi guest network, client isolation and multicast filtering. Try both PCs on Ethernet to isolate Wi-Fi issues.
 
 Close WMMT6 and TeknoParrot. Run **option 1** to repair old Up/Down presets, enable the IC reader and configure Windows ADB. Steering remains A/D. Existing custom bindings are preserved.
 

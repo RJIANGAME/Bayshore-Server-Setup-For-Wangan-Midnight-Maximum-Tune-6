@@ -37,11 +37,12 @@ try {
         }
         Set-WmmtFullHD $plan.Xml
         if($plan.Xml.SelectNodes('//DirectInputButton').Count -ne 20 -or $plan.Xml.SelectNodes('//RawInputButton').Count -ne 20){throw 'Incomplete controls'}
-        if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']/DirectInputButton/Button").InnerText -ne '247'){throw 'Wrong Up mapping'}
+        if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']/DirectInputButton/Button").InnerText -ne '168'){throw 'Wrong Up mapping'}
         if($plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Down']/RawInputButton/KeyboardKey").InnerText -ne 'Down'){throw 'Wrong Down mapping'}
         $plan.Xml.SelectSingleNode('//DirectInputButton/JoystickGuid').InnerText='local-controller'
         $up=$plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']")
-        $up.DirectInputButton.Button='152'
+        $up.DirectInputButton.Button=$(if($revision -eq 26){'152'}else{'247'})
+        $plan.Xml.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Down']/DirectInputButton/Button").InnerText='255'
         $up.RawInputButton.KeyboardKey='None'
         $up.RawInputButton.LegacyScanCode='105'
         Save-WmmtProfile $plan.Xml $plan.User
@@ -82,7 +83,8 @@ try {
             Test-InstalledCabinet
             $saved=[xml][IO.File]::ReadAllText($lanPlan.User)
             $up=$saved.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Up']")
-            if($up.DirectInputButton.Button -ne '247' -or $up.RawInputButton.KeyboardKey -ne 'Up' -or !$saved.OuterXml.Contains('local-controller')){throw 'Setup arrow migration failed'}
+            if($saved.SelectSingleNode("//JoystickButtons[ButtonName='Test Menu Down']/DirectInputButton/Button").InnerText -ne '173'){throw 'Down index migration failed'}
+            if($up.DirectInputButton.Button -ne '168' -or $up.RawInputButton.KeyboardKey -ne 'Up' -or !$saved.OuterXml.Contains('local-controller')){throw 'Setup arrow migration failed'}
             if($cabinetId -eq 1){
                 Undo-SetupFiles
                 foreach($path in $cardPath,$safeLauncherConfig,$readerPath){

@@ -180,3 +180,52 @@ function Test-WmmtTerminalTcp([ipaddress]$Address, [int]$TimeoutMs = 2500) {
     } catch { Write-Verbose $_.Exception.Message; return $false }
     finally { $peer.Dispose() }
 }
+
+# Sample cabinet multicast on the diagnostic port, never on the game's socket.
+function Start-CabinetProbe([ipaddress]$LocalIp,[string]$ServerIp,[int]$Cabinet) {
+    $socket=[Net.Sockets.UdpClient]::new()
+    $rule='Bayshore-Peer-'+[guid]::NewGuid()
+    try {
+        $group=[ipaddress]'225.0.0.1'
+        $socket.Client.Bind([Net.IPEndPoint]::new([ipaddress]::Any,50766))
+        $socket.JoinMulticastGroup($group,$LocalIp)
+        $socket.Client.SetSocketOption([Net.Sockets.SocketOptionLevel]::IP,[Net.Sockets.SocketOptionName]::MulticastInterface,$LocalIp.GetAddressBytes())
+        $socket.Ttl=1
+        New-NetFirewallRule -Name $rule -DisplayName $rule -Direction Inbound -Action Allow -Protocol UDP -LocalPort 50766 -RemoteAddress LocalSubnet -Program (Get-Process -Id $PID).Path -ErrorAction Stop | Out-Null
+        return @{Socket=$socket;Rule=$rule;Local=$LocalIp;Server=$ServerIp;Cab=$Cabinet;Target=[Net.IPEndPoint]::new($group,50766);Seen=@{};Next=0;Clock=[Diagnostics.Stopwatch]::StartNew();Warned=$false}
+    }catch{$socket.Dispose();throw}
+}
+
+function Update-CabinetProbe($Probe) {
+    $now=$Probe.Clock.Elapsed.TotalSeconds
+    if($now -lt $Probe.Next){return}
+    $Probe.Next=$now+2
+    $data=[Text.Encoding]::ASCII.GetBytes("BAYPEER1 $($Probe.Server) $($Probe.Cab)")
+    [void]$Probe.Socket.Send($data,$data.Length,$Probe.Target)
+    $remote=[Net.IPEndPoint]::new([ipaddress]::Any,0)
+    for($i=0;$i -lt 32 -and $Probe.Socket.Available;$i++){
+        $packet=$Probe.Socket.Receive([ref]$remote)
+        if($remote.Address.Equals($Probe.Local) -or $remote.Port -ne 50766){continue}
+        if([Text.Encoding]::ASCII.GetString($packet) -notmatch '^BAYPEER1 ([0-9.]+) ([1-4])$' -or $Matches[1] -ne $Probe.Server){continue}
+        $id=[int]$Matches[2]
+        $ip=$remote.Address.ToString()
+        if(!$Probe.Seen.ContainsKey($ip)){
+            Write-LaunchLog "Peer multicast received from cabinet $id at $ip."
+            if($id -eq $Probe.Cab){Write-LaunchLog "DUPLICATE cabinet $id at $ip. Choose a different number in option 1."}
+        }
+        $Probe.Seen[$ip]=$now
+    }
+    foreach($ip in @($Probe.Seen.Keys)){
+        if($now-$Probe.Seen[$ip] -gt 15){$Probe.Seen.Remove($ip);Write-LaunchLog "Peer multicast stopped from $ip."}
+    }
+    if(!$Probe.Warned -and !$Probe.Seen.Count -and $now -ge 30){
+        Write-LaunchLog 'No peer beacons yet. If both clients run 1.8.14 or newer, check Wi-Fi isolation and multicast filtering.'
+        $Probe.Warned=$true
+    }
+}
+
+function Stop-CabinetProbe($Probe){
+    if(!$Probe){return}
+    $Probe.Socket.Dispose()
+    Remove-NetFirewallRule -Name $Probe.Rule -ErrorAction Continue
+}

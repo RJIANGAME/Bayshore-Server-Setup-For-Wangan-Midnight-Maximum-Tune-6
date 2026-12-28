@@ -23,11 +23,12 @@ foreach($dir in $Root,"$Root\Bayshore-LAN-Runtime"){
             $old=if($key -eq 'Up'){105}else{110}
             $di=$button.DirectInputButton
             $rawButton=$button.RawInputButton
-            $oldDi=$di -and $di.JoystickGuid -eq '6f1d2b61-d5a0-11cf-bfc7-444553540000' -and $di.Button -eq ($old+47)
+            $oldDi=$di -and $di.JoystickGuid -eq '6f1d2b61-d5a0-11cf-bfc7-444553540000' -and ([int]$di.Button -in @(($old+47),(175+$scan)))
             $oldRaw=$rawButton -and $rawButton.LegacyScanCode -eq $old -and $rawButton.KeyboardKey -in 'None','0'
             if(!$oldDi -and !$oldRaw){continue}
             $changed=$true
-            if($oldDi){$button.DirectInputButton.Button=[string](175+$scan)}
+            # DirectInput stores the key index + 47, not its extended scan code.
+            if($oldDi){$button.DirectInputButton.Button=$(if($key -eq 'Up'){'168'}else{'173'})}
             if($oldRaw){
                 if($json){
                     $button.RawInputButton.KeyboardKey=if($key -eq 'Up'){38}else{40}
