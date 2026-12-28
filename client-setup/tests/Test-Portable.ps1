@@ -54,6 +54,18 @@ try {
         if(!$repair.Xml.OuterXml.Contains('local-controller') -or $repair.Xml.GameProfile.GamePath -ne $newGame -or (Get-FileHash -LiteralPath $stock).Hash -ne $before){throw 'Reinstall changed controls, path or stock'}
         if((Get-BayshoreProfilePlan $tp $source $newGame).Files.Count){throw 'Unexpected reinstall writes'}
         . "$source\launcher\WMMT6-Client.Common.ps1"
+        if($revision -eq 31){
+            $side=Join-Path $tp 'Bayshore-LAN-Runtime'
+            $sideFile="$side\InputBindings\WMMT6-BayshoreLAN.json"
+            $null=[IO.Directory]::CreateDirectory("$side\InputBindings")
+            [IO.File]::WriteAllText($sideFile,'[]')
+            $summary=Sync-WmmtLanBindings $tp $side
+            if($summary -notmatch 'Gas=87, Test=112' -or ![IO.File]::Exists("$sideFile.before-sync.bak")){throw "Sync failed $summary"}
+            $changed=([IO.File]::ReadAllText($sideFile) -replace '"KeyboardKey":\s*87\b','"KeyboardKey": 88')
+            [IO.File]::WriteAllText($sideFile,$changed)
+            [IO.File]::SetLastWriteTimeUtc($sideFile,[datetime]::UtcNow.AddMinutes(2))
+            if((Sync-WmmtLanBindings $tp $side) -notmatch 'Gas=88'){throw 'Newer local controls overwritten'}
+        }
         $tpRoot=$tp
         $clientRoot="$tp\Client files"
         $gameExe=$newGame

@@ -133,11 +133,23 @@ function Get-BayshoreProfilePlan([string]$Root,[string]$Client,[string]$Game) {
     $copies=@()
     $bound=$seed.SelectSingleNode('//JoystickButtons[ButtonName]/*[self::DirectInputButton or self::XInputButton or self::RawInputButton]')
     if(!$bound){Set-WmmtKeyboard $seed; Set-WmmtKeyboard $public}
+    elseif($seed.SelectSingleNode("//FieldInformation[FieldName='Input API']/FieldValue").InnerText -eq 'DirectInput' -and
+           !$seed.SelectSingleNode("//DirectInputButton[JoystickGuid!='6f1d2b61-d5a0-11cf-bfc7-444553540000']|//XInputButton")){
+        # A partially saved profile used to suppress the entire keyboard preset.
+        $defaults=$public.CloneNode($true)
+        Set-WmmtKeyboard $defaults
+        foreach($action in 'Test','Gas','Brake','Wheel Axis Left','Wheel Axis Right','Enter Switch','Coin','Service'){
+            $node=$seed.SelectSingleNode("//JoystickButtons[ButtonName='$action']")
+            if(!$node -or $node.SelectSingleNode('DirectInputButton|RawInputButton|XInputButton')){continue}
+            $replacement=$defaults.SelectSingleNode("//JoystickButtons[ButtonName='$action']")
+            [void]$node.ParentNode.ReplaceChild($seed.ImportNode($replacement,$true),$node)
+        }
+    }
     foreach($part in 'InputBindings','Metadata','GameSetup'){
         $ext=if($part -eq 'GameSetup'){'xml'}else{'json'}
         $src=Join-Path $Root "$part\WMMT6.$ext"
         $dst=Join-Path $Root "$part\$stem.$ext"
-        if($part -eq 'InputBindings' -and ![IO.File]::Exists($dst) -and !$bound -and
+        if($part -eq 'InputBindings' -and ![IO.File]::Exists($dst) -and (!$bound -or $seed.SelectSingleNode('//DirectInputButton[JoystickGuid="6f1d2b61-d5a0-11cf-bfc7-444553540000"]')) -and
            ([IO.Directory]::Exists((Join-Path $Root 'cores')) -or [IO.Directory]::Exists((Join-Path $Root $part)))){
             $data=New-WmmtKeyboardBindings
             if([IO.File]::Exists($src)){

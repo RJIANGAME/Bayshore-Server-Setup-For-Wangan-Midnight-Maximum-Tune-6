@@ -1,4 +1,4 @@
-# Bayshore WMMT6 LAN setup | client 1.8.14, server 1.8.14
+# Bayshore WMMT6 LAN setup | client 1.8.15, server 1.8.15
 
 Use Japanese WMMT6 1.03.04, one server PC and a separate Windows PC per player.
 Extract the ZIPs before opening the menus. Keep the folders together.
@@ -86,7 +86,9 @@ Close TeknoParrot, run player option 1 and select the local game and UI. No save
 
 ### Player input and USB checks
 
-**Upgrading from 1.8.13** — run option 1 on both PCs. This replaces the two out-of-range DirectInput keyboard mappings. Use different cabinet numbers. Option 2 checks the game PCB ID and logs peer multicast on diagnostic UDP 50766. After 30 seconds with both players running, compare WMMT6-Launch-Logs on both PCs. A peer message confirms one direction of diagnostic traffic only. If peers are missing, check the Wi-Fi guest network, client isolation and multicast filtering. Try both PCs on Ethernet to isolate Wi-Fi issues.
+Run option 1 once after updating. No profile selection is needed. Option 2 checks the separate LAN input JSON before starting the isolated runtime. Newer valid isolated bindings take priority. Replaced input files have a .before-sync.bak backup. In WMMT6-Launch-Logs look for Input bindings and Input API. The default virtual keys are Gas=87 (W) and Test=112 (F1). These values confirm saved mappings only.
+
+**Upgrading to 1.8.15** — run option 1 on both PCs. This replaces the two out-of-range DirectInput keyboard mappings. Use different cabinet numbers. Option 2 checks the game PCB ID and logs peer multicast on diagnostic UDP 50766. After 30 seconds with both players running, compare WMMT6-Launch-Logs on both PCs. A peer message confirms one direction of diagnostic traffic only. If peers are missing, check the Wi-Fi guest network, client isolation and multicast filtering. Try both PCs on Ethernet to isolate Wi-Fi issues.
 
 Close WMMT6 and TeknoParrot. Run **option 1** to repair old Up/Down presets, enable the IC reader and configure Windows ADB. Steering remains A/D. Existing custom bindings are preserved.
 

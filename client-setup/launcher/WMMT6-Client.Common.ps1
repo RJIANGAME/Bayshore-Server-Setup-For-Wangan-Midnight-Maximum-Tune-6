@@ -229,3 +229,37 @@ function Stop-CabinetProbe($Probe){
     $Probe.Socket.Dispose()
     Remove-NetFirewallRule -Name $Probe.Rule -ErrorAction Continue
 }
+
+function Sync-WmmtLanBindings([string]$Root,[string]$Runtime){
+    $relative='InputBindings\WMMT6-BayshoreLAN.json'
+    $main=Join-Path $Root $relative
+    $active=Join-Path $Runtime $relative
+    $selected=$null
+    foreach($file in @($main,$active) | Select-Object -Unique){
+        if(![IO.File]::Exists($file)){continue}
+        $text=[IO.File]::ReadAllText($file)
+        try{$items=@(ConvertFrom-Json -InputObject $text -ErrorAction Stop | ForEach-Object {$_})}
+        catch{Write-Warning "Invalid input JSON at $file. $($_.Exception.Message)";continue}
+        if(!($items|Where-Object {$_.ButtonName -and ($_.RawInputButton -or $_.XInputButton -or $_.DirectInputButton)})){continue}
+        $time=[IO.File]::GetLastWriteTimeUtc($file)
+        if(!$selected -or $time -gt $selected.Time){
+            $selected=[pscustomobject]@{Path=$file;Time=$time;Buttons=$items}
+        }
+    }
+    if(!$selected){return 'No saved JSON controls. Check LAN profile XML bindings.'}
+    if($selected.Path -ne $active){
+        $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($active))
+        $tmp="$active.$([guid]::NewGuid()).tmp"
+        try{
+            [IO.File]::Copy($selected.Path,$tmp)
+            if([IO.File]::Exists($active)){[IO.File]::Replace($tmp,$active,"$active.before-sync.bak")}
+            else{[IO.File]::Move($tmp,$active)}
+        }finally{if([IO.File]::Exists($tmp)){[IO.File]::Delete($tmp)}}
+    }
+    $status=foreach($name in 'Gas','Test','Wheel Axis Left','Wheel Axis Right'){
+        $key=$selected.Buttons|Where-Object ButtonName -eq $name|Select-Object -First 1
+        if($key.RawInputButton.KeyboardKey){"$name=$($key.RawInputButton.KeyboardKey)"}
+        else{"$name=no keyboard key"}
+    }
+    return "Input bindings from $($selected.Path) -> $active. Virtual keys: $($status -join ', ')"
+}

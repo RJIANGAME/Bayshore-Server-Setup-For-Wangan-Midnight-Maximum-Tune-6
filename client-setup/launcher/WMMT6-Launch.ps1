@@ -499,6 +499,9 @@ try {
     $startedAuth.Refresh()
     if ($startedAuth.HasExited) { throw "AMAuth exited before the game started (exit code $($startedAuth.ExitCode))." }
 
+    if($profileFile -eq 'WMMT6-BayshoreLAN.xml'){
+        Write-LaunchLog (Sync-WmmtLanBindings $PSScriptRoot $uiRoot)
+    }
     Write-LaunchLog 'Starting the existing single-executable TeknoParrot profile.'
     if ($uiRoot -ne $PSScriptRoot) {
         Copy-Item -LiteralPath $profilePath -Destination "$uiRoot\UserProfiles\$profileFile" -Force

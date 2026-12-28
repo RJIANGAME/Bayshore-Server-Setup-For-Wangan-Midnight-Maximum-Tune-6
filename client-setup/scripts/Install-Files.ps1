@@ -202,6 +202,15 @@ Backup-File "$profilePath.before-1080p.bak"
 Save-WmmtProfile $profileXml $profilePath
 . "$PSScriptRoot\Arrows.ps1"
 Repair-LanControls $tpRoot
+$bindingsPath=Join-Path $tpRoot 'InputBindings\WMMT6-BayshoreLAN.json'
+if([IO.File]::Exists($bindingsPath)){
+    $bindings=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($bindingsPath))
+    if(!($bindings|Where-Object {$_.XInputButton -or $_.DirectInputButton -or $_.RawInputButton})){
+        Backup-File $bindingsPath
+        [IO.File]::WriteAllText($bindingsPath,(New-WmmtKeyboardBindings))
+        Write-Host 'Restored keyboard defaults for empty LAN input bindings.'
+    }
+}
 Write-Host 'Custom resolution configured: 1920 x 1080. Windows display mode unchanged.'
 
 $identity.ProfileFile = $baseProfile.Name
